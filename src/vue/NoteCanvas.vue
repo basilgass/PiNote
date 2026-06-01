@@ -474,6 +474,7 @@ function onPointerUp(event: PointerEvent) {
       store.highlightShape(selectionPressedId)
     } else if (movedPx > 4) {
       engine.value?.saveLocal()
+      store.refreshSelectionBounds()   // la bbox a bougé : recale la barre flottante
     }
     selectionPressedId = null
     store.selectionInteracting = false

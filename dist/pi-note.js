@@ -39635,7 +39635,7 @@ var Fz = { class: "note-canvas-wrapper" }, Iz = {
 			if (te) {
 				te = !1;
 				let t = ke(e), n = Math.hypot(t.x - L.x, t.y - L.y) * h.scale;
-				n <= 4 && ne ? d.highlightShape(ne) : n > 4 && w.value?.saveLocal(), ne = null, d.selectionInteracting = !1, d.syncFromEngine();
+				n <= 4 && ne ? d.highlightShape(ne) : n > 4 && (w.value?.saveLocal(), d.refreshSelectionBounds()), ne = null, d.selectionInteracting = !1, d.syncFromEngine();
 				return;
 			}
 			if (M) {
