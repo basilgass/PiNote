@@ -3,6 +3,8 @@ import {Segment} from '../../src/shapes/Segment'
 import {Stroke} from '../../src/shapes/Stroke'
 import {Circle} from '../../src/shapes/Circle'
 import {Arc} from '../../src/shapes/Arc'
+import {TextShape} from '../../src/shapes/TextShape'
+import {GraphShape} from '../../src/shapes/GraphShape'
 
 describe('Segment.scale (défaut point-based)', () => {
   it('met les extrémités et la largeur à l\'échelle autour du pivot', () => {
@@ -50,5 +52,30 @@ describe('Arc.scale (défaut point-based)', () => {
     expect(a.radius).toBeCloseTo(20)
     expect(a.startAngle).toBeCloseTo(0)
     expect(a.endAngle).toBeCloseTo(Math.PI / 2)
+  })
+})
+
+describe('TextShape.scale', () => {
+  it('met fontSize et la largeur de la box à l\'échelle', () => {
+    // source vide : scheduleRender() court-circuite avant tout accès DOM (test pur, env node)
+    const t = new TextShape({x: 0, y: 0, source: '', fontSize: 16, fontFamily: 'sans-serif', maxWidth: 100})
+    t.scale(2, {x: 0, y: 0})
+    expect(t.fontSize).toBeCloseTo(32)
+    expect(t.maxWidth).toBeCloseTo(200)
+    expect(t.x).toBeCloseTo(0)
+  })
+})
+
+describe('GraphShape.scale (défaut point-based)', () => {
+  it('met la box du graphe à l\'échelle (via getBounds)', () => {
+    const g = new GraphShape({
+      x: 0, y: 0, width: 100, height: 80,
+      xMin: -5, xMax: 5, yMin: -5, yMax: 5,
+      orthonormal: false, showGrid: true, labelMode: 'all', functions: [],
+    })
+    g.scale(2, {x: 0, y: 0})
+    const b = g.getBounds()!
+    expect(b.maxX - b.minX).toBeCloseTo(200)
+    expect(b.maxY - b.minY).toBeCloseTo(160)
   })
 })
