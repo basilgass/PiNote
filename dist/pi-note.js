@@ -32283,7 +32283,8 @@ var Ik = class e {
 		if (e.type === "add") {
 			let t = this._shapes.indexOf(e.shape);
 			t !== -1 && this._shapes.splice(t, 1), this._selection.delete(e.shape.id);
-		} else {
+		} else if (e.type === "bulk") this._shapes = e.before.slice(), this._selection = new Set(e.selBefore);
+		else {
 			this._shapes = e.before.slice();
 			for (let e of [...this._selection]) this._shapes.some((t) => t.id === e) || this._selection.delete(e);
 		}
@@ -32292,7 +32293,7 @@ var Ik = class e {
 	redo() {
 		if (!this.canRedo) return;
 		let e = this._redoStack.pop();
-		e.type === "add" ? this._shapes.push(e.shape) : this._shapes = e.after.slice(), this._history.push(e), this._markGeometryDirty(), this.draw(), this._safeSave();
+		e.type === "add" ? this._shapes.push(e.shape) : e.type === "bulk" ? (this._shapes = e.after.slice(), this._selection = new Set(e.selAfter)) : this._shapes = e.after.slice(), this._history.push(e), this._markGeometryDirty(), this.draw(), this._safeSave();
 	}
 	highlightShape(e) {
 		this._selection = new Set([e]), this._drawSelectionOverlay();
@@ -32330,28 +32331,32 @@ var Ik = class e {
 	}
 	deleteSelection() {
 		if (this._selection.size === 0) return;
-		let e = this._shapes.slice();
+		let e = this._shapes.slice(), t = [...this._selection];
 		this._shapes = this._shapes.filter((e) => !this._selection.has(e.id)), this._selection.clear(), this._history.push({
 			type: "bulk",
 			before: e,
-			after: this._shapes.slice()
+			after: this._shapes.slice(),
+			selBefore: t,
+			selAfter: []
 		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave();
 	}
 	duplicateSelection() {
 		if (this._selection.size === 0) return;
-		let e = this._shapes.slice(), t = [];
+		let e = this._shapes.slice(), t = [...this._selection], n = [];
 		for (let e of this._selection) {
-			let n = this._shapes.find((t) => t.id === e);
-			if (!n) continue;
-			let r = JSON.parse(JSON.stringify(n.toJSON()));
+			let t = this._shapes.find((t) => t.id === e);
+			if (!t) continue;
+			let r = JSON.parse(JSON.stringify(t.toJSON()));
 			delete r.options.id, r.options.hidden = !1;
 			let i = wk.fromJSON(r);
-			i && (i.translate(15, 15), t.push(i));
+			i && (i.translate(15, 15), n.push(i));
 		}
-		t.length !== 0 && (this._shapes.push(...t), this._selection = new Set(t.map((e) => e.id)), this._history.push({
+		n.length !== 0 && (this._shapes.push(...n), this._selection = new Set(n.map((e) => e.id)), this._history.push({
 			type: "bulk",
 			before: e,
-			after: this._shapes.slice()
+			after: this._shapes.slice(),
+			selBefore: t,
+			selAfter: n.map((e) => e.id)
 		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave());
 	}
 	selectionHasGroup() {
@@ -32361,33 +32366,37 @@ var Ik = class e {
 		if (this._selection.size < 2) return;
 		let e = this._shapes.filter((e) => this._selection.has(e.id));
 		if (e.length < 2) return;
-		let t = this._shapes.slice(), n = this._shapes.findIndex((e) => this._selection.has(e.id));
+		let t = this._shapes.slice(), n = [...this._selection], r = this._shapes.findIndex((e) => this._selection.has(e.id));
 		this._shapes = this._shapes.filter((e) => !this._selection.has(e.id));
-		let r = new Ie(e, {
+		let i = new Ie(e, {
 			id: wk.generateGroupId(),
 			layer: e[0].layer
 		});
-		this._shapes.splice(n, 0, r), this._selection = new Set([r.id]), this._history.push({
+		this._shapes.splice(r, 0, i), this._selection = new Set([i.id]), this._history.push({
 			type: "bulk",
 			before: t,
-			after: this._shapes.slice()
+			after: this._shapes.slice(),
+			selBefore: n,
+			selAfter: [i.id]
 		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave();
 	}
 	ungroupSelection() {
 		let e = this._shapes.filter((e) => this._selection.has(e.id) && e instanceof Ie);
 		if (e.length === 0) return;
-		let t = this._shapes.slice(), n = /* @__PURE__ */ new Set();
+		let t = this._shapes.slice(), n = [...this._selection], r = /* @__PURE__ */ new Set();
 		for (let t of e) {
 			let e = this._shapes.indexOf(t);
 			if (e !== -1) {
 				this._shapes.splice(e, 1, ...t.children);
-				for (let e of t.children) n.add(e.id);
+				for (let e of t.children) r.add(e.id);
 			}
 		}
-		this._selection = n, this._history.push({
+		this._selection = r, this._history.push({
 			type: "bulk",
 			before: t,
-			after: this._shapes.slice()
+			after: this._shapes.slice(),
+			selBefore: n,
+			selAfter: [...r]
 		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave();
 	}
 	selectInRect(e, t) {

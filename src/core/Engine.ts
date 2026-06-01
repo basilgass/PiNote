@@ -58,7 +58,7 @@ type SnapResolution = { x: number; y: number; snapResult: SnapResult | null }
 type HistoryEntry =
     | { type: 'add'; shape: Adaptable }
     | { type: 'erase'; before: Adaptable[]; after: Adaptable[] }
-    | { type: 'bulk'; before: Adaptable[]; after: Adaptable[] }
+    | { type: 'bulk'; before: Adaptable[]; after: Adaptable[]; selBefore: string[]; selAfter: string[] }
 
 export class Engine {
     public bezier = false // toggle global
@@ -1155,6 +1155,9 @@ export class Engine {
             const idx = this._shapes.indexOf(entry.shape)
             if (idx !== -1) this._shapes.splice(idx, 1)
             this._selection.delete(entry.shape.id)
+        } else if (entry.type === 'bulk') {
+            this._shapes = entry.before.slice()
+            this._selection = new Set(entry.selBefore)   // restaure la sélection d'avant l'action
         } else {
             this._shapes = entry.before.slice()
             // élague les ids sélectionnés qui ne font plus partie de _shapes
@@ -1173,6 +1176,9 @@ export class Engine {
         const entry = this._redoStack.pop()!
         if (entry.type === 'add') {
             this._shapes.push(entry.shape)
+        } else if (entry.type === 'bulk') {
+            this._shapes = entry.after.slice()
+            this._selection = new Set(entry.selAfter)    // restaure la sélection d'après l'action
         } else {
             this._shapes = entry.after.slice()
         }
@@ -1244,9 +1250,10 @@ export class Engine {
     deleteSelection() {
         if (this._selection.size === 0) return
         const before = this._shapes.slice()
+        const selBefore = [...this._selection]
         this._shapes = this._shapes.filter(s => !this._selection.has(s.id))
         this._selection.clear()
-        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: []})
         this._redoStack = []
         this._markGeometryDirty()
         this.draw()
@@ -1257,6 +1264,7 @@ export class Engine {
     duplicateSelection() {
         if (this._selection.size === 0) return
         const before = this._shapes.slice()
+        const selBefore = [...this._selection]
         const clones: Adaptable[] = []
         for (const id of this._selection) {
             const shape = this._shapes.find(s => s.id === id)
@@ -1273,7 +1281,7 @@ export class Engine {
         if (clones.length === 0) return
         this._shapes.push(...clones)
         this._selection = new Set(clones.map(c => c.id))
-        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: clones.map(c => c.id)})
         this._redoStack = []
         this._markGeometryDirty()
         this.draw()
@@ -1291,12 +1299,13 @@ export class Engine {
         const selected = this._shapes.filter(s => this._selection.has(s.id))
         if (selected.length < 2) return
         const before = this._shapes.slice()
+        const selBefore = [...this._selection]
         const insertIndex = this._shapes.findIndex(s => this._selection.has(s.id))
         this._shapes = this._shapes.filter(s => !this._selection.has(s.id))
         const group = new Group(selected, {id: ShapeFactory.generateGroupId(), layer: selected[0].layer})
         this._shapes.splice(insertIndex, 0, group)
         this._selection = new Set([group.id])
-        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: [group.id]})
         this._redoStack = []
         this._markGeometryDirty()
         this.draw()
@@ -1308,6 +1317,7 @@ export class Engine {
         const groups = this._shapes.filter(s => this._selection.has(s.id) && s instanceof Group) as Group[]
         if (groups.length === 0) return
         const before = this._shapes.slice()
+        const selBefore = [...this._selection]
         const freed = new Set<string>()
         for (const group of groups) {
             const idx = this._shapes.indexOf(group)
@@ -1316,7 +1326,7 @@ export class Engine {
             for (const c of group.children) freed.add(c.id)
         }
         this._selection = freed
-        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: [...freed]})
         this._redoStack = []
         this._markGeometryDirty()
         this.draw()
