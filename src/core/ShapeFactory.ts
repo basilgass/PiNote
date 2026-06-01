@@ -10,6 +10,7 @@ import {TextShape, TextConfig} from "../shapes/TextShape"
 import {Arc, ArcConfig} from "../shapes/Arc"
 import {GraphShape, GraphConfig} from "../shapes/GraphShape"
 import {Adaptable, ShapeOptions} from "../shapes/Adaptable"
+import {Group} from "../shapes/Group"
 
 // configuration de départ pour toutes les shapes
 export interface ShapeStartConfig {
@@ -33,10 +34,17 @@ export interface ShapeStartConfig {
 // factory industrialisable
 export class ShapeFactory {
     private static _idCounter = 0
+    private static _groupCounter = 0
 
     private static generateId() {
         this._idCounter++
         return `shape-${this._idCounter}`
+    }
+
+    /** Id séquentiel pour un groupe : `group-N`. */
+    static generateGroupId(): string {
+        this._groupCounter++
+        return `group-${this._groupCounter}`
     }
 
     static create(config: ShapeStartConfig, values?: LineConfig | SegmentConfig | StrokeConfig | RectangleConfig | CircleConfig | PolygonConfig | TextConfig | ArcConfig | GraphConfig): Adaptable {
@@ -147,6 +155,13 @@ export class ShapeFactory {
 
     static fromJSON(data: any): Adaptable | null {
         try {
+            if (data?.type === 'group') {
+                const children = (data.children ?? [])
+                    .map((c: any) => ShapeFactory.fromJSON(c))
+                    .filter((c: Adaptable | null): c is Adaptable => c !== null)
+                const opts = data.options ?? {}
+                return new Group(children, {...opts, id: opts.id ?? ShapeFactory.generateGroupId()})
+            }
             const { config, options } = data
             const startConfig: ShapeStartConfig = {
                 tool: options.tool,

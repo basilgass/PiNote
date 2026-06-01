@@ -25,6 +25,22 @@ const style = computed(() => {
     :style="style"
   >
     <button
+      v-if="store.selectedIds.length >= 2"
+      class="btn"
+      title="Grouper la sélection"
+      @click="store.groupSelection()"
+    >
+      <PiIcon icon="group" />
+    </button>
+    <button
+      v-if="store.selectionHasGroup"
+      class="btn"
+      title="Dégrouper"
+      @click="store.ungroupSelection()"
+    >
+      <PiIcon icon="ungroup" />
+    </button>
+    <button
       class="btn"
       title="Dupliquer la sélection"
       @click="store.duplicateSelection()"
