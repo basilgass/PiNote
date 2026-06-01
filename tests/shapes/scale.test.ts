@@ -2,6 +2,7 @@ import {describe, it, expect} from 'vitest'
 import {Segment} from '../../src/shapes/Segment'
 import {Stroke} from '../../src/shapes/Stroke'
 import {Circle} from '../../src/shapes/Circle'
+import {Arc} from '../../src/shapes/Arc'
 
 describe('Segment.scale (défaut point-based)', () => {
   it('met les extrémités et la largeur à l\'échelle autour du pivot', () => {
@@ -39,5 +40,15 @@ describe('Circle.scale (défaut point-based)', () => {
     c.scale(2, {x: 0, y: 0})
     expect(c.cx).toBeCloseTo(20)
     expect(c.radius).toBeCloseTo(10)
+  })
+})
+
+describe('Arc.scale (défaut point-based)', () => {
+  it('met le rayon à l\'échelle et préserve les angles', () => {
+    const a = new Arc({cx: 0, cy: 0, radius: 10, startAngle: 0, endAngle: Math.PI / 2, sector: false})
+    a.scale(2, {x: 0, y: 0})
+    expect(a.radius).toBeCloseTo(20)
+    expect(a.startAngle).toBeCloseTo(0)
+    expect(a.endAngle).toBeCloseTo(Math.PI / 2)
   })
 })

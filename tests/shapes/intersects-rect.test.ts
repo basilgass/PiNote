@@ -3,6 +3,7 @@ import {Segment} from '../../src/shapes/Segment'
 import {Stroke} from '../../src/shapes/Stroke'
 import {Circle} from '../../src/shapes/Circle'
 import {Line} from '../../src/shapes/Line'
+import {Arc} from '../../src/shapes/Arc'
 import type {Bounds} from '../../src/shapes/GeometryTypes'
 
 const rect: Bounds = {minX: 0, minY: 0, maxX: 10, maxY: 10}
@@ -56,5 +57,24 @@ describe('Line.intersectsRect (droite infinie)', () => {
   it('faux quand la droite passe à côté du rect', () => {
     const l = new Line({x1: -100, y1: 50, x2: -90, y2: 50})
     expect(l.intersectsRect(rect)).toBe(false)
+  })
+})
+
+describe('Arc.intersectsRect', () => {
+  it('vrai quand l\'arc traverse le rect', () => {
+    // Quart de cercle rayon 8 centré à l'origine : passe par (8,0)..(0,8), traverse le rect 0..10.
+    const a = new Arc({cx: 0, cy: 0, radius: 8, startAngle: 0, endAngle: Math.PI / 2, sector: false})
+    expect(a.intersectsRect(rect)).toBe(true)
+  })
+  it('faux quand l\'arc est loin du rect', () => {
+    const a = new Arc({cx: 100, cy: 100, radius: 8, startAngle: 0, endAngle: Math.PI / 2, sector: false})
+    expect(a.intersectsRect(rect)).toBe(false)
+  })
+  it('faux quand la bbox de l\'arc chevauche mais la courbe ne traverse pas le rect', () => {
+    // Quart de cercle r=8 centré à l'origine : bbox [0,8]² chevauche un petit rect près
+    // de l'origine, mais la courbe (à distance 8) ne passe pas dans [0,2]².
+    const a = new Arc({cx: 0, cy: 0, radius: 8, startAngle: 0, endAngle: Math.PI / 2, sector: false})
+    const nearOrigin: Bounds = {minX: 0, minY: 0, maxX: 2, maxY: 2}
+    expect(a.intersectsRect(nearOrigin)).toBe(false)
   })
 })

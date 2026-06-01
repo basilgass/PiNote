@@ -2,6 +2,7 @@ import {AbstractShape} from "./AbstractShape"
 import {AbstractPointShape} from "./AbstractPointShape"
 import {Bounds, CircleGeom, Point, Segment, SnapCandidate} from "./GeometryTypes"
 import {ShapeOptions} from "./Adaptable"
+import {pointInRect, segmentIntersectsRect} from "./rect-intersect"
 import type {StrokePoint} from "../types"
 
 interface Pt { x: number; y: number }
@@ -258,6 +259,16 @@ export class Arc extends AbstractPointShape {
             maxX: Math.max(...pts.map(p => p.x)),
             maxY: Math.max(...pts.map(p => p.y)),
         }
+    }
+
+    override intersectsRect(rect: Bounds): boolean {
+        const pts = this.rasterize(4)
+        if (pts.length === 0) return false
+        if (pts.length === 1) return pointInRect(pts[0].x, pts[0].y, rect)
+        for (let i = 0; i < pts.length - 1; i++) {
+            if (segmentIntersectsRect(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, rect)) return true
+        }
+        return false
     }
 
     override rasterize(step = 2): StrokePoint[] {
