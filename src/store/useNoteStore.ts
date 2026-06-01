@@ -160,6 +160,8 @@ export const useNoteStore = defineStore('note', () => {
   const selectionBounds = ref<Bounds | null>(null)
   /** Vrai pendant un glissé select (marquee/déplacement) : masque la barre flottante. */
   const selectionInteracting = ref(false)
+  /** Vrai si la sélection contient au moins un groupe (active le bouton dégrouper). */
+  const selectionHasGroup = ref(false)
   const canUndo = ref(false)
   const canRedo = ref(false)
   const layers = ref<LayerName[]>([])
@@ -212,6 +214,7 @@ export const useNoteStore = defineStore('note', () => {
     selectedIds.value = ids
     selectedShapeId.value = ids.length === 1 ? ids[0] : null
     refreshSelectionBounds()
+    selectionHasGroup.value = engine.value?.selectionHasGroup() ?? false
   }
 
   /** Vide la sélection. */
@@ -242,6 +245,20 @@ export const useNoteStore = defineStore('note', () => {
   /** Duplique tous les objets sélectionnés (annulable) ; les copies deviennent la sélection. */
   function duplicateSelection() {
     engine.value?.duplicateSelection()
+    syncSelectionFromEngine()
+    syncFromEngine()
+  }
+
+  /** Regroupe la sélection (≥ 2 éléments). */
+  function groupSelection() {
+    engine.value?.groupSelection()
+    syncSelectionFromEngine()
+    syncFromEngine()
+  }
+
+  /** Dégroupe les groupes de la sélection. */
+  function ungroupSelection() {
+    engine.value?.ungroupSelection()
     syncSelectionFromEngine()
     syncFromEngine()
   }
@@ -678,6 +695,7 @@ export const useNoteStore = defineStore('note', () => {
     clearSelection, toggleInSelection, selectMany,
     selectionBounds, selectionInteracting, refreshSelectionBounds,
     deleteSelection, duplicateSelection,
+    selectionHasGroup, groupSelection, ungroupSelection,
     toggleLayerVisibility,
     // Canvas
     backgroundState, title, snapGrid, pageFormat, setPageFormat,
