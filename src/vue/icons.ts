@@ -126,6 +126,14 @@ export const ICONS: Record<string, IconDef> = {
     viewBox: '0 0 512 512',
     content: '<path d="M64 464l224 0c8.8 0 16-7.2 16-16l0-64 48 0 0 64c0 35.3-28.7 64-64 64L64 512c-35.3 0-64-28.7-64-64L0 224c0-35.3 28.7-64 64-64l64 0 0 48-64 0c-8.8 0-16 7.2-16 16l0 224c0 8.8 7.2 16 16 16zM224 304l224 0c8.8 0 16-7.2 16-16l0-224c0-8.8-7.2-16-16-16L224 48c-8.8 0-16 7.2-16 16l0 224c0 8.8 7.2 16 16 16zm-64-16l0-224c0-35.3 28.7-64 64-64L448 0c35.3 0 64 28.7 64 64l0 224c0 35.3-28.7 64-64 64l-224 0c-35.3 0-64-28.7-64-64z"/>',
   },
+  'group': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="2.5" y="2.5" width="19" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2.5"/><rect x="6" y="6" width="8" height="8" rx="1.5" fill="currentColor"/><rect x="11" y="11" width="8" height="8" rx="1.5" fill="currentColor" opacity="0.55"/>',
+  },
+  'ungroup': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="3" y="3" width="9" height="9" rx="1.5" fill="currentColor"/><rect x="13" y="13" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  },
   'circle': {
     viewBox: '0 0 512 512',
     content: '<path d="M464 256a208 208 0 1 0 -416 0 208 208 0 1 0 416 0zM0 256a256 256 0 1 1 512 0 256 256 0 1 1 -512 0z"/>',
