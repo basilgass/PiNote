@@ -86,7 +86,7 @@ Le BACKGROUND ne subit pas le `translate/scale` — il est rendu en coordonnées
 - `_drawState: 'idle' | 'drawing-points' | 'drawing-stroke'` — état FSM
 - `_pendingPoint: Point | null` — point en preview (commit au pointerup)
 - `_strokeStartTime` — t0 du tracé Stroke (pour `addPoint.t`)
-- `_selectedShapeId` — sélection courante (handles UI)
+- `_selection: Set<string>` — sélection courante (multi ; getter `selectedShapeId` = unique si size 1)
 - `_history: HistoryEntry[]` — historique pour undo (`{type:'add', shape}` ou `{type:'erase', before, after}`)
 - `_redoStack: HistoryEntry[]` — entrées rejouables après undo
 - `_eraseSession: {before, layer} | null` — session de gomme destructive en cours
@@ -166,6 +166,8 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 - Duplicate ⧉ bleu — `(hx + 20/scale, hy)`
 - Delete ✕ rouge — `(hx + 40/scale, hy)`
 - Hit radius : 14px écran
+
+**Sélection multiple (Phase 1) :** l'Engine porte `_selection: Set<string>` (ids de premier niveau). Getters : `selectedShapeId` (= l'unique id si la sélection en contient un seul, sinon `null` — compat sidebar/Propriétés/handles), `selectedIds`. Méthodes : `highlightShape(id)` (unique), `selectMany(ids)`, `toggleSelection(id)`, `clearSelection()`, `isSelected(id)`, `selectInRect(rect, additive)`, `drawMarquee(rect|null)`. Le marquee (outil select, glisser sur le vide) sélectionne tout ce qui *touche* le rectangle via `pickShapesInRect` (`src/core/selection-pick.ts`, réutilise `intersectsRect`). Rendu : sélection unique = bbox + 3 handles (inchangé) ; sélection multiple = contour pointillé par objet (bbox de groupe + déplacement du lot → Phase 2). Côté store : `selectedIds` + `selectMany`/`toggleInSelection`/`clearSelection`/`syncSelectionFromEngine`.
 
 **LocalStorage :** sauvegarde automatique à chaque finalisation de shape (via `_commitCurrentShape`), `moveShape`, `duplicateShape`, `destroyById`. Rollback silencieux si erreur.
 
