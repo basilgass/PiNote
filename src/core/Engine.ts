@@ -11,6 +11,7 @@ import {
 import {AbstractShape} from "../shapes/AbstractShape"
 import {AbstractWidgetShape} from "../shapes/AbstractWidgetShape"
 import {Stroke} from "../shapes/Stroke"
+import {Group} from "../shapes/Group"
 import {Bounds, Point} from "../shapes/GeometryTypes"
 import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
@@ -460,6 +461,7 @@ export class Engine {
             if (shape.layer !== layer) continue
             if (shape.hidden) continue
             if (shape instanceof AbstractWidgetShape) continue
+            if (shape instanceof Group) continue
 
             if (shape instanceof Stroke) {
                 const result = shape.eraseInCircle(x, y, r)
@@ -1271,6 +1273,49 @@ export class Engine {
         if (clones.length === 0) return
         this._shapes.push(...clones)
         this._selection = new Set(clones.map(c => c.id))
+        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Vrai si au moins un élément sélectionné est un groupe. */
+    selectionHasGroup(): boolean {
+        return this._shapes.some(s => this._selection.has(s.id) && s instanceof Group)
+    }
+
+    /** Regroupe les éléments sélectionnés (≥ 2) en un `Group` ; le groupe devient la sélection. Annulable. */
+    groupSelection() {
+        if (this._selection.size < 2) return
+        const selected = this._shapes.filter(s => this._selection.has(s.id))
+        if (selected.length < 2) return
+        const before = this._shapes.slice()
+        const insertIndex = this._shapes.findIndex(s => this._selection.has(s.id))
+        this._shapes = this._shapes.filter(s => !this._selection.has(s.id))
+        const group = new Group(selected, {id: ShapeFactory.generateGroupId(), layer: selected[0].layer})
+        this._shapes.splice(insertIndex, 0, group)
+        this._selection = new Set([group.id])
+        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Dégroupe les groupes sélectionnés : leurs enfants reprennent la place du groupe (z-order préservé). Annulable. */
+    ungroupSelection() {
+        const groups = this._shapes.filter(s => this._selection.has(s.id) && s instanceof Group) as Group[]
+        if (groups.length === 0) return
+        const before = this._shapes.slice()
+        const freed = new Set<string>()
+        for (const group of groups) {
+            const idx = this._shapes.indexOf(group)
+            if (idx === -1) continue
+            this._shapes.splice(idx, 1, ...group.children)
+            for (const c of group.children) freed.add(c.id)
+        }
+        this._selection = freed
         this._history.push({type: 'bulk', before, after: this._shapes.slice()})
         this._redoStack = []
         this._markGeometryDirty()
