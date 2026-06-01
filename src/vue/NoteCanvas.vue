@@ -67,6 +67,11 @@ let isMarqueeing = false
 let marqueeStart = {x: 0, y: 0}
 let marqueeAdditive = false
 
+// Déplacement du lot (outil select, glisser dans la bbox de la sélection)
+let isMovingSelection = false
+let selectionMoveStart = {x: 0, y: 0}
+let selectionPressedId: string | null = null
+
 // Pan manuel (outil 'move')
 let isPanning = false
 let panStart = {x: 0, y: 0}
@@ -247,10 +252,12 @@ function onPointerDown(event: PointerEvent) {
       }
       return
     }
-    // Clic sur l'unique objet déjà sélectionné : démarre un déplacement (mono, cf. Phase 2)
-    if (id && store.selectedIds.length === 1 && store.selectedIds[0] === id) {
-      isMovingShape = true
+    // Glisser à l'intérieur de la bbox de la sélection (taille ≥ 1) → déplacer tout le lot.
+    if (store.selectedIds.length > 0 && engine.value.isOverSelection(pos.x, pos.y)) {
+      isMovingSelection = true
+      selectionMoveStart = pos
       movePrevPos = pos
+      selectionPressedId = id              // pour réduire à un objet si clic sans glissé
       return
     }
     if (id) {
@@ -353,6 +360,13 @@ function onPointerMove(event: PointerEvent) {
     return
   }
 
+  if (isMovingSelection) {
+    const pos = toCanvasCoords(event)
+    engine.value?.translateSelection(pos.x - movePrevPos.x, pos.y - movePrevPos.y)
+    movePrevPos = pos
+    return
+  }
+
   if (isMarqueeing) {
     const pos = toCanvasCoords(event)
     engine.value?.drawMarquee({
@@ -441,6 +455,21 @@ function onPointerUp(event: PointerEvent) {
     isMovingShape = false
     if (canvasEl.value) canvasEl.value.style.cursor = ''
     engine.value?.saveLocal()
+    store.syncFromEngine()
+    return
+  }
+
+  if (isMovingSelection) {
+    isMovingSelection = false
+    const pos = toCanvasCoords(event)
+    const movedPx = Math.hypot(pos.x - selectionMoveStart.x, pos.y - selectionMoveStart.y) * transform.scale
+    if (movedPx <= 4 && selectionPressedId) {
+      // Clic sans glissé sur un objet du lot → réduit la sélection à cet objet.
+      store.highlightShape(selectionPressedId)
+    } else if (movedPx > 4) {
+      engine.value?.saveLocal()
+    }
+    selectionPressedId = null
     store.syncFromEngine()
     return
   }

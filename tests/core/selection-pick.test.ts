@@ -29,3 +29,29 @@ describe('pickShapesInRect', () => {
     expect(pickShapesInRect([s], rect)).toEqual([])
   })
 })
+
+import {unionBounds} from '../../src/core/selection-pick'
+
+describe('unionBounds', () => {
+  it('retourne l\'union des bounds des shapes sélectionnées (ids fournis)', () => {
+    const a = new Segment({x1: 0, y1: 0, x2: 10, y2: 0}, {id: 'a'})
+    const b = new Segment({x1: 0, y1: 20, x2: 30, y2: 20}, {id: 'b'})
+    const c = new Segment({x1: 100, y1: 100, x2: 200, y2: 200}, {id: 'c'})
+    const u = unionBounds([a, b, c], ['a', 'b'])!
+    const ba = a.getBounds()!, bb = b.getBounds()!
+    expect(u.minX).toBeCloseTo(Math.min(ba.minX, bb.minX))
+    expect(u.minY).toBeCloseTo(Math.min(ba.minY, bb.minY))
+    expect(u.maxX).toBeCloseTo(Math.max(ba.maxX, bb.maxX))
+    expect(u.maxY).toBeCloseTo(Math.max(ba.maxY, bb.maxY))
+  })
+
+  it('accepte un Set d\'ids', () => {
+    const a = new Segment({x1: 0, y1: 0, x2: 10, y2: 0}, {id: 'a'})
+    expect(unionBounds([a], new Set(['a']))).not.toBeNull()
+  })
+
+  it('retourne null si aucun id ne correspond', () => {
+    const a = new Segment({x1: 0, y1: 0, x2: 10, y2: 0}, {id: 'a'})
+    expect(unionBounds([a], ['x'])).toBeNull()
+  })
+})

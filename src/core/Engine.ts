@@ -15,7 +15,7 @@ import {Bounds, Point} from "../shapes/GeometryTypes"
 import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
-import {pickShapesInRect} from "@core/selection-pick"
+import {pickShapesInRect, unionBounds} from "@core/selection-pick"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
 import type {SnapResult} from "../snap/SnapResult"
@@ -1215,6 +1215,29 @@ export class Engine {
         return this._selection.has(id)
     }
 
+    /** Bounding box de groupe (union des bounds des éléments sélectionnés), ou null si vide. */
+    getSelectionBounds(): Bounds | null {
+        return unionBounds(this._shapes, this._selection)
+    }
+
+    /** Translate tous les éléments sélectionnés du même vecteur. */
+    translateSelection(dx: number, dy: number) {
+        for (const id of this._selection) {
+            const shape = this._shapes.find(s => s.id === id)
+            if (shape) shape.translate(dx, dy)
+        }
+        this._markGeometryDirty()
+        this.draw()
+    }
+
+    /** Le point (coords monde) est-il dans la bbox de groupe (+ padding visible) ? */
+    isOverSelection(x: number, y: number): boolean {
+        const b = this.getSelectionBounds()
+        if (!b) return false
+        const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
+        return x >= b.minX - pad && x <= b.maxX + pad && y >= b.minY - pad && y <= b.maxY + pad
+    }
+
     /**
      * Sélectionne tous les éléments de premier niveau qui touchent `rect`.
      * `additive` (Shift) : fusionne avec la sélection courante au lieu de la remplacer.
@@ -1265,13 +1288,33 @@ export class Engine {
             this._drawSingleSelection([...this._selection][0])
             return
         }
-        // Sélection multiple : contour pointillé par objet (bbox de groupe + handles → Phase 2).
+        // Sélection multiple : contour par objet + bbox de groupe + poignée de déplacement.
+        this._drawMultiSelection()
+    }
+
+    /** Rendu de la sélection multiple : contours par objet + bbox de groupe + poignée ✛. */
+    private _drawMultiSelection() {
+        const bounds = this.getSelectionBounds()
+        if (!bounds) return
         const {x: tx, y: ty, scale} = this._viewTransform
         const ctx = this.overlay.ctx
         ctx.save()
         ctx.translate(tx, ty)
         ctx.scale(scale, scale)
+        // Contours individuels (plus fins, pour montrer ce qui est inclus).
         this._outlineShapes(ctx, this._selection, scale)
+        // Bbox de groupe.
+        const pad = Engine.HIT.SELECTION_PAD_PX / scale
+        const x = bounds.minX - pad
+        const y = bounds.minY - pad
+        const w = bounds.maxX - bounds.minX + pad * 2
+        const h = bounds.maxY - bounds.minY + pad * 2
+        ctx.strokeStyle = Engine.COLORS.SELECTION
+        ctx.lineWidth = 1.5 / scale
+        ctx.setLineDash([])
+        ctx.strokeRect(x, y, w, h)
+        // Poignée de déplacement (coin haut-gauche de la bbox de groupe).
+        this._drawMoveHandle(ctx, x, y, scale)
         ctx.restore()
     }
 
@@ -1291,6 +1334,23 @@ export class Engine {
             )
         }
         ctx.setLineDash([])
+    }
+
+    /** Poignée ronde de déplacement (croix ✛) centrée en (hx, hy). Le ctx doit être transformé. */
+    private _drawMoveHandle(ctx: CanvasRenderingContext2D, hx: number, hy: number, scale: number) {
+        const hr = Engine.HIT.HANDLE_RADIUS_PX / scale
+        ctx.fillStyle = Engine.COLORS.SELECTION
+        ctx.beginPath()
+        ctx.arc(hx, hy, hr, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = 'white'
+        ctx.lineWidth = 1.5 / scale
+        ctx.beginPath()
+        ctx.moveTo(hx - 3.5 / scale, hy)
+        ctx.lineTo(hx + 3.5 / scale, hy)
+        ctx.moveTo(hx, hy - 3.5 / scale)
+        ctx.lineTo(hx, hy + 3.5 / scale)
+        ctx.stroke()
     }
 
     /** Rendu de la sélection unique : bbox + handles move/duplicate/delete (inchangé). */
@@ -1321,18 +1381,7 @@ export class Engine {
         const gap = Engine.HIT.HANDLE_GAP_PX / scale  // espace entre les deux handles
 
         // Handle de déplacement (coin haut-gauche) — croix ✛
-        ctx.fillStyle = Engine.COLORS.SELECTION
-        ctx.beginPath()
-        ctx.arc(x, y, hr, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.strokeStyle = 'white'
-        ctx.lineWidth = 1.5 / scale
-        ctx.beginPath()
-        ctx.moveTo(x - 3.5 / scale, y)
-        ctx.lineTo(x + 3.5 / scale, y)
-        ctx.moveTo(x, y - 3.5 / scale)
-        ctx.lineTo(x, y + 3.5 / scale)
-        ctx.stroke()
+        this._drawMoveHandle(ctx, x, y, scale)
 
         // Handle de duplication (à droite du précédent) — deux carrés ⧉
         const dx2 = x + gap

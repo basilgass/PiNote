@@ -1,0 +1,174 @@
+# Design — Sélection multiple, groupes, redimensionnement & panneau de navigation
+
+Date : 2026-06-01
+Statut : design approuvé, prêt pour writing-plans
+
+## Contexte et objectif
+
+L'outil « sélection » de PiNote ne gère aujourd'hui qu'un seul objet : on clique sur une
+shape pour la sélectionner, et trois handles (move / duplicate / delete) sont dessinés sur
+l'overlay. On veut étendre cet outil pour :
+
+1. Tracer un **rectangle de sélection** (marquee) qui sélectionne tout ce qui **touche** le
+   rectangle — un fragment de l'objet dans le cadre suffit (intersection, pas inclusion).
+2. Agir sur la **sélection multiple** : supprimer, changer la couleur, **regrouper** en une
+   figure, **redimensionner**.
+3. Remplacer le panneau **Historique** (devenu inadapté : la gomme destructive découpe un
+   trait en plusieurs sous-segments, rendant la liste chronologique illisible) par un
+   **panneau de navigation** listant les objets et synchronisé avec la sélection.
+
+## Décisions de conception (validées)
+
+| Sujet | Décision |
+|---|---|
+| Regroupement | **Groupe conteneur réversible** (pattern Composite) — objet `Group` possédant ses enfants, dégroupable |
+| Redimensionnement | **Uniforme via les 4 coins** (proportionnel), pivot = coin opposé |
+| UI des actions | **Barre flottante** (actions rapides) **+ panneau Propriétés** (réglages fins) |
+| Geste de sélection | **Auto** : clic sur objet = select/move ; glisser sur le vide = marquee ; Shift+clic = ajouter/retirer |
+| Panneau navigation | **Arbre lecture seule** synchronisé à la sélection ; conçu pour accueillir le z-order plus tard |
+| Portée de la sélection | **Premier niveau uniquement** — on sélectionne un groupe entier, pas un enfant isolé sans dégrouper |
+| Z-order (drag-drop) | **Différé** en fin de chantier |
+| Migration undo/redo vers `NoteTools.vue` | **Différée** en fin de chantier ; provisoirement dans le panneau Navigation |
+
+## Architecture
+
+### 1. Modèle de données — `Group` (Composite)
+
+Nouveau `src/shapes/Group.ts` implémentant le contrat `Adaptable` comme n'importe quelle
+shape. L'Engine, le snap, la sérialisation et le rendu manipulent des `Adaptable` sans avoir
+à connaître l'existence des groupes.
+
+- **Possession** : le `Group` contient ses enfants. Ceux-ci quittent le niveau racine de
+  `Engine._shapes` et vivent à l'intérieur du groupe. `_shapes` ne contient donc que des
+  éléments de premier niveau (shapes simples ou groupes).
+- Méthodes propagées / agrégées :
+  - `draw(ctx)` — itère les enfants
+  - `translate(dx, dy)` / `scale(factor, pivot)` — propagent à tous les enfants
+  - `getBounds()` — union des bounds des enfants
+  - `hitTest(x, y, tol)` — vrai si un enfant est touché
+  - `intersectsRect(rect)` — vrai si un enfant intersecte
+  - `getSnapPoints()` / `getSegments()` / `getCircles()` — concaténation des enfants
+  - `toJSON()` — sérialise récursivement (type `'group'`, tableau `children`)
+- **Dégroupage** : retirer le `Group` de `_shapes`, réinsérer ses enfants à la position du
+  groupe (z-order préservé).
+- IDs : `group-N` via le compteur statique `ShapeFactory`.
+- `ShapeFactory.fromJSON()` : reconnaît `type === 'group'`, reconstruit récursivement les
+  enfants.
+
+### 2. État de sélection multiple
+
+- Engine : remplacer `_selectedShapeId: string | null` par **`_selection: Set<string>`**
+  (+ accès ordonné si besoin pour la bbox). La sélection porte sur les éléments de premier
+  niveau de `_shapes`.
+- Store : `selectedIds: ref<string[]>`. Conserver un getter `selectedShapeId`
+  (= l'unique élément si `selectedIds.length === 1`, sinon `null`) pour la rétro-compatibilité
+  du panneau Propriétés mono-objet et du code existant de `NoteCanvas`.
+- Actions store : `selectMany(ids)`, `toggleInSelection(id)`, `clearSelection()`,
+  `groupSelection()`, `ungroupSelection()`, `setSelectionColor(c)`, `deleteSelection()`,
+  `duplicateSelection()`, `scaleSelection(factor, pivot)`.
+
+### 3. Test d'intersection rectangle « qui touche »
+
+Nouvelle méthode du contrat `Adaptable` : **`intersectsRect(rect: Bounds): boolean`**.
+
+- Implémentation par défaut dans `AbstractShape` : test segments (via `getSegments()`) vs
+  rectangle + test de bounds (un objet entièrement dans le cadre, ou le cadre entièrement
+  dans l'objet).
+- `Circle` / `Arc` : override (intersection cercle/arc vs rectangle).
+- `Group` : au moins un enfant intersecte.
+- `Stroke` : au moins un segment intersecte.
+
+Marquee : glisser sur le vide → rectangle pointillé sur l'overlay → au `pointerup`,
+sélectionne tous les éléments de premier niveau dont `intersectsRect(marqueeRect)` est vrai.
+
+### 4. Contrat de transformation — `scale`
+
+Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, pendant de
+`translate(dx, dy)`.
+
+- Chaque shape met ses points / champs cache à l'échelle autour du pivot :
+  `p' = pivot + (p - pivot) * factor`.
+- `width` est multipliée par `factor` (cohérence visuelle du trait).
+- `TextShape` : `fontSize × factor` (+ bounding box). `GraphShape` : bounding box × factor.
+- `Group` : propage `scale(factor, pivot)` aux enfants avec le **même pivot**.
+- Multi-sélection sans groupe : `scale` appliquée à chaque élément autour du **pivot commun**
+  (coin opposé de la bounding box globale de la sélection).
+
+### 5. Overlay de sélection (handles)
+
+- L'Engine calcule la **bounding box de la sélection** (union des bounds des éléments
+  sélectionnés).
+- Sur l'overlay : contour de la bbox + **4 poignées de coin** (resize) + poignée de
+  déplacement.
+- Interaction : glisser un coin = scale uniforme autour du coin opposé ; glisser l'intérieur
+  / la poignée move = translate de toute la sélection.
+- Hit radius des poignées : 14px écran (cohérent avec l'existant).
+
+### 6. UI des actions — barre flottante + panneau Propriétés
+
+- **Barre flottante** : nouveau composant `src/vue/components/SelectionToolbar.vue`,
+  positionné en coordonnées **écran** au-dessus de la bbox (projection monde → écran via la
+  view transform). Actions rapides : supprimer, dupliquer, **grouper** (visible si ≥ 2
+  éléments), **dégrouper** (visible si un groupe est sélectionné). Apparaît quand la
+  sélection est non vide, disparaît sinon. Styles dans `src/styles/pi-note.css` (aucun
+  `<style>` dans le `.vue`).
+- **Panneau Propriétés** : `Sidebar/ShapeProperties.vue` étendu pour la multi-sélection —
+  compte d'objets, éditeur de **couleur commune** (appliquée à tous via `setSelectionColor`),
+  boutons grouper / supprimer.
+
+### 7. Panneau de navigation (remplace l'Historique)
+
+- `Sidebar/SidebarPanelHistory.vue` → **`Sidebar/SidebarPanelNavigator.vue`** : arbre des
+  éléments de premier niveau. Les groupes sont **dépliables** (enfants listés en dessous,
+  en lecture seule). Clic sur une ligne ↔ sélection canvas (**bidirectionnel**, multi via
+  Shift). Œil (visibilité) + poubelle par ligne, comme aujourd'hui.
+- **Ordre figé** (création) pour cette version, mais la structure de données et le composant
+  sont conçus pour accueillir le **drag-drop z-order** en étape finale.
+- L'ancien `NoteHistory.vue` autonome et la section Historique du sidebar deviennent
+  muets / cachés.
+- Les boutons undo/redo restent **provisoirement** dans l'en-tête de ce panneau.
+
+### 8. Undo / Redo
+
+- La logique reste dans l'Engine.
+- Les **nouvelles opérations deviennent annulables** : nouveaux types d'entrées d'historique
+  pour `group` / `ungroup`, `scale`, suppression multiple, changement de couleur. Toute
+  nouvelle action vide le `_redoStack` (règle existante conservée).
+
+## Découpage en étapes testables sur le build preview
+
+Chaque étape est livrable et vérifiable indépendamment (`npm run build` + preview, ou Vitest
+pour l'étape 0).
+
+| # | Étape | Critère de test |
+|---|---|---|
+| 0 | **Fondations modèle** : `scale(factor, pivot)` + `intersectsRect(rect)` sur toutes les shapes | tests unitaires Vitest |
+| 1 | **Marquee + multi-sélection** : glisser sur le vide → rectangle → surligne tout ce qui touche ; Shift+clic ajoute/retire | preview : tracer un cadre, voir la sélection multiple |
+| 2 | **Déplacement de la sélection** (translate du lot) + bbox overlay | preview : déplacer plusieurs objets d'un coup |
+| 3 | **Barre flottante** : supprimer + dupliquer la sélection | preview : supprimer / dupliquer le lot |
+| 4 | **Couleur commune** (barre + panneau Propriétés) | preview : recolorer le lot |
+| 5 | **Grouper / Dégrouper** (`Group` + sérialisation + undo) | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
+| 6 | **Redimensionnement** (poignées de coin → `scale`) | preview : redimensionner le lot |
+| 7 | **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
+| 8 | *(différé)* **Drag-drop z-order** + entrer/sortir d'un groupe | preview : réordonner |
+| 9 | *(différé)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
+
+## Notes d'implémentation
+
+- L'ordre est choisi pour que **chaque phase ait de la valeur seule** : la multi-sélection +
+  déplacement (1-2) est utile même sans groupes ; le redimensionnement (6) fonctionne sur une
+  multi-sélection libre, sans dépendre des groupes (5).
+- Les étapes 0 (modèle pur, testable unitairement) et 7 (UI) encadrent le chantier : on
+  solidifie les fondations géométriques avant l'UI, et on bascule l'Historique en dernier
+  pour ne pas casser la navigation pendant le développement.
+- Respecter les règles projet : zéro `<style>` dans les `.vue` (tout dans
+  `src/styles/pi-note.css`), priorité au store (pas de prop drilling), IDs via
+  `ShapeFactory`, handles en coordonnées monde (hit radius 14px écran).
+- Mettre à jour `.claude/docs/pinote.md` au fil des étapes structurantes (skill `/sync-doc`).
+
+## Hors-scope (cette itération)
+
+- Sélection / édition d'un enfant isolé à l'intérieur d'un groupe sans dégrouper.
+- Redimensionnement non-uniforme (étirement X/Y indépendant → ellipses).
+- Rotation de la sélection.
+- Z-order drag-drop et migration des boutons undo/redo (planifiés en étapes 8-9 différées).
