@@ -2,6 +2,7 @@ import {describe, it, expect} from 'vitest'
 import {Segment} from '../../src/shapes/Segment'
 import {Stroke} from '../../src/shapes/Stroke'
 import {Circle} from '../../src/shapes/Circle'
+import {Line} from '../../src/shapes/Line'
 import type {Bounds} from '../../src/shapes/GeometryTypes'
 
 const rect: Bounds = {minX: 0, minY: 0, maxX: 10, maxY: 10}
@@ -43,5 +44,17 @@ describe('Circle.intersectsRect (disque)', () => {
     // bbox -6..0 chevauche le rect en (0,0), mais le disque (dist coin ≈4.24 > 3) ne touche pas
     const c = new Circle({cx: -3, cy: -3, radius: 3})
     expect(c.intersectsRect(rect)).toBe(false)
+  })
+})
+
+describe('Line.intersectsRect (droite infinie)', () => {
+  it('vrai même quand le rect est au-delà des 2 points définissant la droite', () => {
+    // Droite horizontale y=5 définie par 2 points loin à gauche du rect.
+    const l = new Line({x1: -100, y1: 5, x2: -90, y2: 5})
+    expect(l.intersectsRect(rect)).toBe(true)
+  })
+  it('faux quand la droite passe à côté du rect', () => {
+    const l = new Line({x1: -100, y1: 50, x2: -90, y2: 50})
+    expect(l.intersectsRect(rect)).toBe(false)
   })
 })

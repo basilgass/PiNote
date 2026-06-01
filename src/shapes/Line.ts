@@ -184,4 +184,27 @@ export class Line extends AbstractPointShape {
             maxY: Math.max(this.y1, this.y2),
         }
     }
+
+    override intersectsRect(rect: Bounds): boolean {
+        const dx = this.x2 - this.x1, dy = this.y2 - this.y1
+        if (Math.abs(dx) < 1e-12 && Math.abs(dy) < 1e-12) return false
+        // Distance signée de chaque coin à la droite (x1,y1)→(x2,y2).
+        const side = (px: number, py: number) => dy * (px - this.x1) - dx * (py - this.y1)
+        const corners: Array<[number, number]> = [
+            [rect.minX, rect.minY], [rect.maxX, rect.minY],
+            [rect.maxX, rect.maxY], [rect.minX, rect.maxY],
+        ]
+        const s = corners.map(([px, py]) => side(px, py))
+        const hasPos = s.some(v => v > 1e-9)
+        const hasNeg = s.some(v => v < -1e-9)
+        const crosses = (hasPos && hasNeg) || s.some(v => Math.abs(v) <= 1e-9)
+        if (!crosses) return false
+        if (this.mode === 'ray') {
+            // Demi-droite : exiger qu'au moins un coin soit du côté t ≥ 0.
+            const len2 = dx * dx + dy * dy
+            return corners.some(([px, py]) =>
+                ((px - this.x1) * dx + (py - this.y1) * dy) / len2 >= -1e-9)
+        }
+        return true
+    }
 }
