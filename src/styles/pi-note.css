@@ -1741,3 +1741,19 @@
 .pn-pop-leave-to { opacity: 0; }
 .pn-pop-enter-from .pn-popover-sheet,
 .pn-pop-leave-to   .pn-popover-sheet { transform: translateY(24px); }
+
+/* ── Barre flottante de sélection (Phase 3) ───────────────────────────────── */
+.selection-toolbar {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--pn-bg);
+  border: 1px solid var(--pn-border);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  /* Ancré au point (left, top) = centre du bord supérieur de la bbox → centré au-dessus. */
+  transform: translate(-50%, calc(-100% - 8px));
+  pointer-events: auto;
+}

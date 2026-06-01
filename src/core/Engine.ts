@@ -51,13 +51,13 @@ function isBackgroundState(value: unknown): value is BackgroundState {
         && (v.mode === 'none' || v.mode === 'grid' || v.mode === 'ruled' || v.mode === 'hex')
 }
 
-type HandleKind = 'move' | 'duplicate' | 'delete'
 type SnapResolution = { x: number; y: number; snapResult: SnapResult | null }
 
 /** Entrée d'historique pour undo/redo. */
 type HistoryEntry =
     | { type: 'add'; shape: Adaptable }
     | { type: 'erase'; before: Adaptable[]; after: Adaptable[] }
+    | { type: 'bulk'; before: Adaptable[]; after: Adaptable[] }
 
 export class Engine {
     public bezier = false // toggle global
@@ -1238,6 +1238,46 @@ export class Engine {
         return x >= b.minX - pad && x <= b.maxX + pad && y >= b.minY - pad && y <= b.maxY + pad
     }
 
+    /** Supprime tous les éléments sélectionnés (annulable en une étape). */
+    deleteSelection() {
+        if (this._selection.size === 0) return
+        const before = this._shapes.slice()
+        this._shapes = this._shapes.filter(s => !this._selection.has(s.id))
+        this._selection.clear()
+        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Duplique tous les éléments sélectionnés (décalés de 15px), puis sélectionne les copies. Annulable. */
+    duplicateSelection() {
+        if (this._selection.size === 0) return
+        const before = this._shapes.slice()
+        const clones: Adaptable[] = []
+        for (const id of this._selection) {
+            const shape = this._shapes.find(s => s.id === id)
+            if (!shape) continue
+            // JSON.parse/stringify garantit une copie profonde (pas de références partagées)
+            const json = JSON.parse(JSON.stringify(shape.toJSON()))
+            delete json.options.id   // force new ID
+            json.options.hidden = false
+            const clone = ShapeFactory.fromJSON(json)
+            if (!clone) continue
+            clone.translate(15, 15)
+            clones.push(clone)
+        }
+        if (clones.length === 0) return
+        this._shapes.push(...clones)
+        this._selection = new Set(clones.map(c => c.id))
+        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
     /**
      * Sélectionne tous les éléments de premier niveau qui touchent `rect`.
      * `additive` (Shift) : fusionne avec la sélection courante au lieu de la remplacer.
@@ -1313,8 +1353,6 @@ export class Engine {
         ctx.lineWidth = 1.5 / scale
         ctx.setLineDash([])
         ctx.strokeRect(x, y, w, h)
-        // Poignée de déplacement (coin haut-gauche de la bbox de groupe).
-        this._drawMoveHandle(ctx, x, y, scale)
         ctx.restore()
     }
 
@@ -1336,24 +1374,7 @@ export class Engine {
         ctx.setLineDash([])
     }
 
-    /** Poignée ronde de déplacement (croix ✛) centrée en (hx, hy). Le ctx doit être transformé. */
-    private _drawMoveHandle(ctx: CanvasRenderingContext2D, hx: number, hy: number, scale: number) {
-        const hr = Engine.HIT.HANDLE_RADIUS_PX / scale
-        ctx.fillStyle = Engine.COLORS.SELECTION
-        ctx.beginPath()
-        ctx.arc(hx, hy, hr, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.strokeStyle = 'white'
-        ctx.lineWidth = 1.5 / scale
-        ctx.beginPath()
-        ctx.moveTo(hx - 3.5 / scale, hy)
-        ctx.lineTo(hx + 3.5 / scale, hy)
-        ctx.moveTo(hx, hy - 3.5 / scale)
-        ctx.lineTo(hx, hy + 3.5 / scale)
-        ctx.stroke()
-    }
-
-    /** Rendu de la sélection unique : bbox + handles move/duplicate/delete (inchangé). */
+    /** Rendu de la sélection unique : bbox seule (actions via la barre flottante). */
     private _drawSingleSelection(id: string) {
         const shape = this._shapes.find(s => s.id === id) as AbstractShape | undefined
         if (!shape) return
@@ -1370,48 +1391,11 @@ export class Engine {
         const w = bounds.maxX - bounds.minX + pad * 2
         const h = bounds.maxY - bounds.minY + pad * 2
 
-        // Bounding box
         ctx.strokeStyle = Engine.COLORS.SELECTION
         ctx.lineWidth = 1.5 / scale
         ctx.setLineDash([5 / scale, 4 / scale])
         ctx.strokeRect(x, y, w, h)
         ctx.setLineDash([])
-
-        const hr = Engine.HIT.HANDLE_RADIUS_PX / scale
-        const gap = Engine.HIT.HANDLE_GAP_PX / scale  // espace entre les deux handles
-
-        // Handle de déplacement (coin haut-gauche) — croix ✛
-        this._drawMoveHandle(ctx, x, y, scale)
-
-        // Handle de duplication (à droite du précédent) — deux carrés ⧉
-        const dx2 = x + gap
-        ctx.fillStyle = Engine.COLORS.SELECTION
-        ctx.beginPath()
-        ctx.arc(dx2, y, hr, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.strokeStyle = 'white'
-        ctx.lineWidth = 1.2 / scale
-        const sq = 2.8 / scale
-        const off = 1.5 / scale
-        ctx.strokeRect(dx2 - sq - off, y - sq - off, sq * 2, sq * 2)
-        ctx.strokeRect(dx2 - sq + off, y - sq + off, sq * 2, sq * 2)
-
-        // Handle de suppression (à droite du précédent) — croix ✕ rouge
-        const dx3 = x + gap * 2
-        ctx.fillStyle = Engine.COLORS.SELECTION_DELETE
-        ctx.beginPath()
-        ctx.arc(dx3, y, hr, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.strokeStyle = 'white'
-        ctx.lineWidth = 1.5 / scale
-        const cx = 3.5 / scale
-        ctx.beginPath()
-        ctx.moveTo(dx3 - cx, y - cx)
-        ctx.lineTo(dx3 + cx, y + cx)
-        ctx.moveTo(dx3 + cx, y - cx)
-        ctx.lineTo(dx3 - cx, y + cx)
-        ctx.stroke()
-
         ctx.restore()
     }
 
@@ -1423,34 +1407,6 @@ export class Engine {
         return [...this._selection]
     }
 
-    private _handlePositions(bounds: ReturnType<AbstractShape['getBounds']>) {
-        if (!bounds) return null
-        const {scale} = this._viewTransform
-        const pad = Engine.HIT.SELECTION_PAD_PX / scale
-        const hx = bounds.minX - pad
-        const hy = bounds.minY - pad
-        const gap = Engine.HIT.HANDLE_GAP_PX / scale
-        return {
-            move: {x: hx, y: hy},
-            duplicate: {x: hx + gap, y: hy},
-            delete: {x: hx + gap * 2, y: hy},
-        }
-    }
-
-    private _isOverHandle(kind: HandleKind, x: number, y: number): boolean {
-        const selId = this.selectedShapeId
-        if (!selId) return false
-        const shape = this._shapes.find(s => s.id === selId) as AbstractShape | undefined
-        if (!shape) return false
-        const pos = this._handlePositions(shape.getBounds())
-        if (!pos) return false
-        const target = pos[kind]
-        return Math.hypot(x - target.x, y - target.y) * this._viewTransform.scale <= Engine.HIT.HANDLE_TOLERANCE_PX
-    }
-
-    isOverMoveHandle(x: number, y: number): boolean      { return this._isOverHandle('move', x, y) }
-    isOverDuplicateHandle(x: number, y: number): boolean { return this._isOverHandle('duplicate', x, y) }
-    isOverDeleteHandle(x: number, y: number): boolean    { return this._isOverHandle('delete', x, y) }
 
     // --- Duplication ---
     duplicateShape(id: string): string | null {

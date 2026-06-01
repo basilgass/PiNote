@@ -112,6 +112,12 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
   éléments), **dégrouper** (visible si un groupe est sélectionné). Apparaît quand la
   sélection est non vide, disparaît sinon. Styles dans `src/styles/pi-note.css` (aucun
   `<style>` dans le `.vue`).
+  - **Mise à jour (Phase 3 livrée) :** les **handles canvas** (move ✛ / duplicate ⧉ /
+    delete ✕) ont été **retirés** ; la barre flottante est désormais l'**unique interface
+    d'actions** de la sélection. Le déplacement se fait en glissant n'importe où dans la bbox
+    (pas de bouton « déplacer »). Phase 3 livre **dupliquer + supprimer**. Boutons à ajouter
+    dans cette barre par la suite : **grouper / dégrouper** (Phase 5) et
+    **réordonner / z-order** (Phase 8). La barre est conçue pour être facilement extensible.
 - **Panneau Propriétés** : `Sidebar/ShapeProperties.vue` étendu pour la multi-sélection —
   compte d'objets, éditeur de **couleur commune** (appliquée à tous via `setSelectionColor`),
   boutons grouper / supprimer.

@@ -2,6 +2,7 @@ import {defineStore} from 'pinia'
 import {reactive, ref, shallowRef} from 'vue'
 import type {Engine} from '@core/Engine'
 import type {Adaptable, ShapePatch} from '../shapes/Adaptable'
+import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
 import {ShapeFactory} from '@core/ShapeFactory'
@@ -48,6 +49,10 @@ export const useNoteStore = defineStore('note', () => {
 
   /** Échelle de zoom courante (1 = 100 %), synchronisée par NoteCanvas via onTransformChange. */
   const viewScale = ref(1)
+
+  /** Translation de vue (pan) en pixels écran, synchronisée par NoteCanvas. */
+  const viewX = ref(0)
+  const viewY = ref(0)
 
   /** Enregistre les fonctions de zoom depuis useCanvasTransform */
   function registerZoom(handlers: typeof _zoom.value) {
@@ -151,6 +156,10 @@ export const useNoteStore = defineStore('note', () => {
   const selectedShapeId = ref<string | null>(null)
   /** Sélection multiple (ids de premier niveau). Source : Engine. `selectedShapeId` reste l'unique id si len === 1. */
   const selectedIds = ref<string[]>([])
+  /** Bbox de groupe (coords monde) de la sélection, ou null. Source : Engine. */
+  const selectionBounds = ref<Bounds | null>(null)
+  /** Vrai pendant un glissé select (marquee/déplacement) : masque la barre flottante. */
+  const selectionInteracting = ref(false)
   const canUndo = ref(false)
   const canRedo = ref(false)
   const layers = ref<LayerName[]>([])
@@ -192,11 +201,17 @@ export const useNoteStore = defineStore('note', () => {
     syncSelectionFromEngine()
   }
 
-  /** Resynchronise selectedIds + selectedShapeId depuis l'état de l'engine. */
+  /** Recalcule la bbox de groupe (coords monde) depuis l'engine. */
+  function refreshSelectionBounds() {
+    selectionBounds.value = engine.value?.getSelectionBounds() ?? null
+  }
+
+  /** Resynchronise selectedIds + selectedShapeId + bbox depuis l'état de l'engine. */
   function syncSelectionFromEngine() {
     const ids = engine.value?.selectedIds ?? []
     selectedIds.value = ids
     selectedShapeId.value = ids.length === 1 ? ids[0] : null
+    refreshSelectionBounds()
   }
 
   /** Vide la sélection. */
@@ -215,6 +230,20 @@ export const useNoteStore = defineStore('note', () => {
   function selectMany(ids: string[]) {
     engine.value?.selectMany(ids)
     syncSelectionFromEngine()
+  }
+
+  /** Supprime tous les objets sélectionnés (annulable). */
+  function deleteSelection() {
+    engine.value?.deleteSelection()
+    syncSelectionFromEngine()
+    syncFromEngine()
+  }
+
+  /** Duplique tous les objets sélectionnés (annulable) ; les copies deviennent la sélection. */
+  function duplicateSelection() {
+    engine.value?.duplicateSelection()
+    syncSelectionFromEngine()
+    syncFromEngine()
   }
 
   /** Met à jour les propriétés d'une forme existante */
@@ -647,6 +676,8 @@ export const useNoteStore = defineStore('note', () => {
     syncFromEngine, syncSelectionFromEngine, undo, redo,
     destroyShape, toggleShapeVisibility, highlightShape, updateShapeProps,
     clearSelection, toggleInSelection, selectMany,
+    selectionBounds, selectionInteracting, refreshSelectionBounds,
+    deleteSelection, duplicateSelection,
     toggleLayerVisibility,
     // Canvas
     backgroundState, title, snapGrid, pageFormat, setPageFormat,
@@ -659,8 +690,8 @@ export const useNoteStore = defineStore('note', () => {
     remoteUrl, syncStatus, syncRemote,
     // UI
     sidebarOpen,
-    // Zoom
-    zoomIn, zoomOut, resetView, fitView, viewScale, setZoom, toggleFitReset,
+    // Zoom / vue
+    zoomIn, zoomOut, resetView, fitView, viewScale, viewX, viewY, setZoom, toggleFitReset,
     // Pointer classification
     pointerClassifier, pointerSnapshot, palmDetectionEnabled, setPalmDetectionEnabled,
   }
