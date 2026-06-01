@@ -37003,10 +37003,10 @@ var LF = nF("note", () => {
 		_.value = e.value?.shapes.slice() ?? [], C.value = e.value?.canUndo ?? !1, w.value = e.value?.canRedo ?? !1;
 	}
 	function D() {
-		e.value?.undo(), E();
+		e.value?.undo(), F(), E();
 	}
 	function O() {
-		e.value?.redo(), E();
+		e.value?.redo(), F(), E();
 	}
 	function k(t) {
 		e.value?.destroyById(t), F(), E();

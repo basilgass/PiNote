@@ -175,11 +175,13 @@ export const useNoteStore = defineStore('note', () => {
 
   function undo() {
     engine.value?.undo()
+    syncSelectionFromEngine()
     syncFromEngine()
   }
 
   function redo() {
     engine.value?.redo()
+    syncSelectionFromEngine()
     syncFromEngine()
   }
 
