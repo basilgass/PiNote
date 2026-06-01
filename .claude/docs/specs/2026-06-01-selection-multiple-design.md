@@ -116,8 +116,8 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
     delete ✕) ont été **retirés** ; la barre flottante est désormais l'**unique interface
     d'actions** de la sélection. Le déplacement se fait en glissant n'importe où dans la bbox
     (pas de bouton « déplacer »). Phase 3 livre **dupliquer + supprimer**. Boutons à ajouter
-    dans cette barre par la suite : **grouper / dégrouper** (Phase 5) et
-    **réordonner / z-order** (Phase 8). La barre est conçue pour être facilement extensible.
+    dans cette barre par la suite : **grouper / dégrouper** (étape 4) et
+    **réordonner / z-order** (étape 7). La barre est conçue pour être facilement extensible.
 - **Panneau Propriétés** : `Sidebar/ShapeProperties.vue` étendu pour la multi-sélection —
   compte d'objets, éditeur de **couleur commune** (appliquée à tous via `setSelectionColor`),
   boutons grouper / supprimer.
@@ -146,27 +146,32 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
 Chaque étape est livrable et vérifiable indépendamment (`npm run build` + preview, ou Vitest
 pour l'étape 0).
 
+> **Ordre révisé (2026-06-01)** : la « couleur commune » a été déplacée en fin de chantier
+> (après le z-order). Elle n'a aucune dépendance amont et profite d'arriver après les groupes
+> et le panneau Navigation (foyer naturel pour une édition de propriétés multi/groupe). Les
+> étapes 0-3 sont **livrées et mergées dans `main`**.
+
 | # | Étape | Critère de test |
 |---|---|---|
-| 0 | **Fondations modèle** : `scale(factor, pivot)` + `intersectsRect(rect)` sur toutes les shapes | tests unitaires Vitest |
-| 1 | **Marquee + multi-sélection** : glisser sur le vide → rectangle → surligne tout ce qui touche ; Shift+clic ajoute/retire | preview : tracer un cadre, voir la sélection multiple |
-| 2 | **Déplacement de la sélection** (translate du lot) + bbox overlay | preview : déplacer plusieurs objets d'un coup |
-| 3 | **Barre flottante** : supprimer + dupliquer la sélection | preview : supprimer / dupliquer le lot |
-| 4 | **Couleur commune** (barre + panneau Propriétés) | preview : recolorer le lot |
-| 5 | **Grouper / Dégrouper** (`Group` + sérialisation + undo) | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
-| 6 | **Redimensionnement** (poignées de coin → `scale`) | preview : redimensionner le lot |
-| 7 | **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
-| 8 | *(différé)* **Drag-drop z-order** + entrer/sortir d'un groupe | preview : réordonner |
-| 9 | *(différé)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
+| 0 | ✅ **Fondations modèle** : `scale(factor, pivot)` + `intersectsRect(rect)` sur toutes les shapes | tests unitaires Vitest |
+| 1 | ✅ **Marquee + multi-sélection** : glisser sur le vide → rectangle → surligne tout ce qui touche ; Shift+clic ajoute/retire | preview : tracer un cadre, voir la sélection multiple |
+| 2 | ✅ **Déplacement de la sélection** (translate du lot) + bbox overlay | preview : déplacer plusieurs objets d'un coup |
+| 3 | ✅ **Barre flottante** : supprimer + dupliquer la sélection (handles canvas retirés) | preview : supprimer / dupliquer le lot |
+| 4 | **Grouper / Dégrouper** (`Group` + sérialisation + undo) ; boutons grouper/dégrouper dans la barre | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
+| 5 | **Redimensionnement** (poignées de coin → `scale`) | preview : redimensionner le lot |
+| 6 | **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
+| 7 | **Drag-drop z-order** + entrer/sortir d'un groupe ; boutons réordonner dans la barre | preview : réordonner |
+| 8 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
+| 9 | *(nettoyage)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
 
 ## Notes d'implémentation
 
 - L'ordre est choisi pour que **chaque phase ait de la valeur seule** : la multi-sélection +
-  déplacement (1-2) est utile même sans groupes ; le redimensionnement (6) fonctionne sur une
-  multi-sélection libre, sans dépendre des groupes (5).
-- Les étapes 0 (modèle pur, testable unitairement) et 7 (UI) encadrent le chantier : on
-  solidifie les fondations géométriques avant l'UI, et on bascule l'Historique en dernier
-  pour ne pas casser la navigation pendant le développement.
+  déplacement (1-2) est utile même sans groupes ; le redimensionnement (5) fonctionne sur une
+  multi-sélection libre, sans dépendre des groupes (4).
+- L'étape 0 (modèle pur, testable unitairement) ouvre le chantier ; le panneau Navigation (6)
+  bascule l'Historique pour ne pas casser la navigation pendant le développement. La couleur
+  commune (8) ferme la marche : sans dépendance, elle profite des groupes et du navigateur.
 - Respecter les règles projet : zéro `<style>` dans les `.vue` (tout dans
   `src/styles/pi-note.css`), priorité au store (pas de prop drilling), IDs via
   `ShapeFactory`, handles en coordonnées monde (hit radius 14px écran).
@@ -177,4 +182,4 @@ pour l'étape 0).
 - Sélection / édition d'un enfant isolé à l'intérieur d'un groupe sans dégrouper.
 - Redimensionnement non-uniforme (étirement X/Y indépendant → ellipses).
 - Rotation de la sélection.
-- Z-order drag-drop et migration des boutons undo/redo (planifiés en étapes 8-9 différées).
+- Z-order drag-drop (étape 7) et migration des boutons undo/redo (étape 9, nettoyage).
