@@ -4,6 +4,8 @@ import {Stroke} from '../../src/shapes/Stroke'
 import {Circle} from '../../src/shapes/Circle'
 import {Line} from '../../src/shapes/Line'
 import {Arc} from '../../src/shapes/Arc'
+import {Rectangle} from '../../src/shapes/Rectangle'
+import {Polygon} from '../../src/shapes/Polygon'
 import type {Bounds} from '../../src/shapes/GeometryTypes'
 
 const rect: Bounds = {minX: 0, minY: 0, maxX: 10, maxY: 10}
@@ -76,5 +78,27 @@ describe('Arc.intersectsRect', () => {
     const a = new Arc({cx: 0, cy: 0, radius: 8, startAngle: 0, endAngle: Math.PI / 2, sector: false})
     const nearOrigin: Bounds = {minX: 0, minY: 0, maxX: 2, maxY: 2}
     expect(a.intersectsRect(nearOrigin)).toBe(false)
+  })
+})
+
+describe('Rectangle.intersectsRect (défaut)', () => {
+  it('vrai quand le rectangle chevauche le rect', () => {
+    const r = new Rectangle({p1: {x: 5, y: 5}, p2: {x: 15, y: 5}, w: 6})
+    expect(r.intersectsRect(rect)).toBe(true)
+  })
+  it('faux quand le rectangle est à côté', () => {
+    const r = new Rectangle({p1: {x: 100, y: 100}, p2: {x: 110, y: 100}, w: 6})
+    expect(r.intersectsRect(rect)).toBe(false)
+  })
+})
+
+describe('Polygon.intersectsRect (défaut)', () => {
+  it('vrai quand le polygone traverse le rect', () => {
+    const p = new Polygon({points: [{x: -5, y: 5}, {x: 50, y: 5}, {x: -5, y: 50}]})
+    expect(p.intersectsRect(rect)).toBe(true)
+  })
+  it('faux quand le polygone est à côté', () => {
+    const p = new Polygon({points: [{x: 100, y: 100}, {x: 110, y: 100}, {x: 100, y: 110}]})
+    expect(p.intersectsRect(rect)).toBe(false)
   })
 })

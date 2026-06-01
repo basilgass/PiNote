@@ -5,6 +5,8 @@ import {Circle} from '../../src/shapes/Circle'
 import {Arc} from '../../src/shapes/Arc'
 import {TextShape} from '../../src/shapes/TextShape'
 import {GraphShape} from '../../src/shapes/GraphShape'
+import {Rectangle} from '../../src/shapes/Rectangle'
+import {Polygon} from '../../src/shapes/Polygon'
 
 describe('Segment.scale (défaut point-based)', () => {
   it('met les extrémités et la largeur à l\'échelle autour du pivot', () => {
@@ -77,5 +79,27 @@ describe('GraphShape.scale (défaut point-based)', () => {
     const b = g.getBounds()!
     expect(b.maxX - b.minX).toBeCloseTo(200)
     expect(b.maxY - b.minY).toBeCloseTo(160)
+  })
+})
+
+describe('Rectangle.scale (défaut)', () => {
+  it('double la taille de la box autour de l\'origine', () => {
+    const r = new Rectangle({p1: {x: 0, y: 0}, p2: {x: 10, y: 0}, w: 6})
+    const before = r.getBounds()!
+    r.scale(2, {x: 0, y: 0})
+    const after = r.getBounds()!
+    expect(after.maxX - after.minX).toBeCloseTo((before.maxX - before.minX) * 2)
+    expect(after.maxY - after.minY).toBeCloseTo((before.maxY - before.minY) * 2)
+  })
+})
+
+describe('Polygon.scale (défaut)', () => {
+  it('double la taille de la box autour de l\'origine', () => {
+    const p = new Polygon({points: [{x: 0, y: 0}, {x: 10, y: 0}, {x: 0, y: 10}]})
+    const before = p.getBounds()!
+    p.scale(2, {x: 0, y: 0})
+    const after = p.getBounds()!
+    expect(after.maxX - after.minX).toBeCloseTo((before.maxX - before.minX) * 2)
+    expect(after.maxY - after.minY).toBeCloseTo((before.maxY - before.minY) * 2)
   })
 })
