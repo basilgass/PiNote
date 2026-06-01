@@ -150,11 +150,15 @@ setBackground(state)         → met à jour le fond
 setReferenceBitmap(bitmap)   → image PDF sur le layer REFERENCE
 syncRemote(url)              → POST JSON vers une URL distante
 setViewTransform(x, y, scale)→ met à jour la transform pan/zoom
+setPageFormat(format)        → format de page (guide A4) : 'none' | 'a4-portrait' | 'a4-landscape', redessine + persiste
+getPageBounds()              → Bounds du cadre de page en coords monde, ou null si 'none'
 
 getLayer(name) / setLayerVisibility / setLayerOpacity
 clearLayer(name) / clearAll()
 exportPNG() / exportA4()     → export PNG écran ou format A4
 ```
+
+**Guide de page (mise en page) :** `_pageFormat` (`PageFormat` dans `src/types`) dessine une feuille A4 (`794 × 1123` px CSS @ 96 DPI, coin haut-gauche à l'origine monde) sur la couche `REFERENCE` via `_drawPageGuide()` — feuille blanche + ombre portée + bordure, sous les shapes, suit le pan/zoom. Sérialisé dans `toJSONData`/`loadFromJSONData` (persistant par page). Indépendant de l'export A4 (qui reste inchangé). Dimensions fixes, non multipliées par le `devicePixelRatio`.
 
 **Handles de sélection** (positions en coordonnées monde) :
 - Haut-gauche du bounding box + padding 8px
@@ -208,13 +212,19 @@ Contrat commun à toutes les shapes :
 id, tool, layer, color, hidden
 draw(ctx)
 translate(dx, dy)
+scale(factor, pivot)            // mise à l'échelle uniforme autour d'un pivot
 hitTest(x, y, tolerance): boolean
+intersectsRect(rect): boolean   // test « qui touche » (intersection, pas inclusion)
 getSnapPoints(): SnapCandidate[]
 getSegments(): Segment[]
 getCircles(): CircleGeom[]
 getBounds(): Bounds | null
 toJSON(): any
 ```
+
+**`scale` / `intersectsRect` (sélection rectangulaire & redimensionnement) :**
+- `scale(factor, pivot)` — défaut dans `AbstractPointShape` (met `_points` + `width` à l'échelle autour du pivot, puis `_syncFromPoints()`) ; la mise à l'échelle uniforme préserve les directions, donc rayons et angles se recalculent correctement (Circle, Arc). `Stroke` a le sien (points + width). `TextShape` override pour aussi multiplier `fontSize`. `GraphShape` passe par le défaut (sa box dérive de `_points`).
+- `intersectsRect(rect)` — défaut dans `AbstractShape` (rejet par bounds, puis test des `getSegments()` contre le rectangle ; shapes sans segments mais bounds chevauchantes → `true`). `Circle` (recouvrement disque), `Arc` (polyligne échantillonnée via `rasterize`) et `Line` (droite/demi-droite infinie) overrident. `Stroke` teste tous ses points. Helpers purs dans `src/shapes/rect-intersect.ts` (`pointInRect`, `segmentIntersectsRect`, `circleIntersectsRect`).
 
 ### Contrat point-based unifié
 
@@ -416,7 +426,7 @@ export const ICONS: Record<string, IconDef> = { ... }
 
 Le `content` est le SVG path brut copié depuis FontAwesome (pas de dépendance npm). **Pour ajouter une icône** : copier le SVG FontAwesome (viewBox + `<path d="..."/>`) et l'ajouter dans ce fichier.
 
-**Clés disponibles :** `arrow-pointer`, `pen-nib`, `highlighter`, `eraser`, `arrows-up-down-left-right`, `draw-polygon`, `arc`, `rotate-left`, `rotate-right`, `chevron-right/left/up/down`, `xmark`, `magnifying-glass-plus/minus`, `expand`, `compress`, `arrow-left/right`, `play`, `angle-right`, `eye`, `eye-slash`, `trash-can`, `circle`, `circle-3pts`, `square`, `file-arrow-down`, `tool-text`, `tool-graph`, `tool-line`, `tool-segment`, `tool-vector`, `tool-rect-2pts`, `tool-rect-3pts`.
+**Clés disponibles :** `arrow-pointer`, `pen-nib`, `highlighter`, `eraser`, `arrows-up-down-left-right`, `draw-polygon`, `arc`, `rotate-left`, `rotate-right`, `chevron-right/left/up/down`, `xmark`, `magnifying-glass-plus/minus`, `expand`, `compress`, `page-portrait`, `page-landscape`, `arrow-left/right`, `play`, `angle-right`, `eye`, `eye-slash`, `trash-can`, `circle`, `circle-3pts`, `square`, `file-arrow-down`, `tool-text`, `tool-graph`, `tool-line`, `tool-segment`, `tool-vector`, `tool-rect-2pts`, `tool-rect-3pts`.
 
 ### `src/vue/components/PiIcon.vue`
 
@@ -470,7 +480,8 @@ Si l'app hôte a déjà un Pinia actif, on le réutilise. Sinon on en crée un l
 - `setBackground(state)` / `setTitle(v)` / `setSnapGrid(state)`
 - `exportPNG(format)` — téléchargement PNG (screen / a4-portrait / a4-landscape / a4-auto)
 - `exportJSON()` / `importJSON(file)` — sauvegarde/chargement fichier JSON
-- `zoomIn()` / `zoomOut()` / `resetView()` / `fitView()` — délégués à `useCanvasTransform` via `registerZoom()`
+- `zoomIn()` / `zoomOut()` / `resetView()` / `fitView()` / `setZoom(scale)` / `toggleFitReset()` — délégués à `useCanvasTransform` via `registerZoom()`. `viewScale` (ref) reflète l'échelle courante (synchronisée par NoteCanvas). `toggleFitReset()` : si ~100 % → `fitView`, sinon `resetView`
+- `pageFormat` (ref) / `setPageFormat(format)` — format de page (guide A4). `setPageFormat` est un toggle (re-sélectionner le format actif → `none`) ; recadre la vue sur la page via `fitPage` quand activé. Mémorisé par page (lu dans `_syncEngineState`)
 - **Multi-page :** `initSession()` · `createPage(name?)` · `switchPage(id)` · `deletePage(id)` · `renamePage(id, name)` · `dismissExpiredPages()`
 - **Multi-page PDF :** `appendPdfPages(pdfId, count, baseName)` · `setPdfReference(pageId, pdfId, index)` · `newDocument()`
 - **Sync distante :** `syncRemote()` — POST vers `remoteUrl`
@@ -625,7 +636,7 @@ Composant autonome (non utilisé dans `NoteCanvas`). Panel fixe haut-droite, ré
 | `TextEditDialog` | `Widget/` | Dialogue d'édition de texte LaTeX |
 | `WidgetDialog` | `Widget/` | Conteneur générique pour dialogues de widget |
 | `GraphPanel` | `Widget/` | Panneau de configuration graphique (sous-composant) |
-| `ZoomControls` | — | Boutons zoom/fit/reset (bas-droite) |
+| `ZoomControls` | — | Centre de mise en page (popover) : slider de zoom + %, fit/reset, formats A4 portrait/paysage |
 | `ToolHint` | — | Indice contextuel (raccourcis clavier par outil) |
 | `PiIcon` | — | Rendu SVG inline depuis `icons.ts` |
 | `PagesDialog` | — | Dialogue de gestion multi-page |
@@ -643,7 +654,9 @@ Vue lecture seule. Désérialise via `ShapeFactory.fromJSON`, zoom/pan mais pas 
 - **Transform state :** `{x, y, scale}` — scale clampé 0.1–10
 - `zoomIn/Out` : × 1.15 / × 0.85 centré sur canvas
 - `zoomAt(pivotX, pivotY, factor)` : zoom avec pivot (wheel)
-- `fitView(shapes)` : calcule le bounding box de toutes les shapes + padding, ajuste scale et position
+- `zoomTo(scale)` : zoom absolu vers une échelle cible, centré canvas (utilisé par le slider)
+- `fitBounds(bounds)` : recadre la vue sur un rectangle monde + padding (base de `fitView` et du recadrage A4)
+- `fitView(shapes)` : bounding box de toutes les shapes → `fitBounds`
 - `resetView()` : `{x:0, y:0, scale:1}`
 - Touch : 1 doigt = pan, 2 doigts = pinch-zoom
 

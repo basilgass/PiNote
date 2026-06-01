@@ -1,5 +1,5 @@
 import {Layer} from "@core/Layer"
-import {BackgroundMode, BackgroundState, LayerName, ToolType} from "../types"
+import {BackgroundMode, BackgroundState, LayerName, PageFormat, ToolType} from "../types"
 import {
     Adaptable,
     isPointBased,
@@ -11,7 +11,7 @@ import {
 import {AbstractShape} from "../shapes/AbstractShape"
 import {AbstractWidgetShape} from "../shapes/AbstractWidgetShape"
 import {Stroke} from "../shapes/Stroke"
-import {Point} from "../shapes/GeometryTypes"
+import {Bounds, Point} from "../shapes/GeometryTypes"
 import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
@@ -25,7 +25,12 @@ import {TextShape} from "../shapes/TextShape"
 interface PersistedState {
     title?: string
     background?: BackgroundState
+    pageFormat?: PageFormat
     shapes?: unknown[]
+}
+
+function isPageFormat(value: unknown): value is PageFormat {
+    return value === 'none' || value === 'a4-portrait' || value === 'a4-landscape'
 }
 
 function isPersistedState(value: unknown): value is PersistedState {
@@ -34,6 +39,7 @@ function isPersistedState(value: unknown): value is PersistedState {
     if (v.title !== undefined && typeof v.title !== 'string') return false
     if (v.shapes !== undefined && !Array.isArray(v.shapes)) return false
     if (v.background !== undefined && !isBackgroundState(v.background)) return false
+    if (v.pageFormat !== undefined && !isPageFormat(v.pageFormat)) return false
     return true
 }
 
@@ -88,7 +94,12 @@ export class Engine {
         HOLD_PENDING_BG: 'rgba(0, 120, 255, 0.20)',
         HOLD_ADJUSTING: 'rgba(0, 180, 80, 0.95)',
         EXPORT_BG: 'white',
+        PAGE_BORDER: '#c0c0c0',               // bordure du cadre de page (guide A4)
+        PAGE_SHADOW: 'rgba(0, 0, 0, 0.18)',   // ombre portée du cadre de page
     } as const
+
+    /** Dimensions A4 en pixels CSS @ 96 DPI (210 × 297 mm). Indépendant du devicePixelRatio. */
+    private static readonly A4 = {W: 794, H: 1123} as const
 
     private container: HTMLDivElement
     private overlay!: Layer
@@ -107,6 +118,7 @@ export class Engine {
         hex: {size: 40, color: '#777777', lineWidth: 1, orientation: 'pointy'},
     }
     private _pageId = 'default'
+    private _pageFormat: PageFormat = 'none'
     private _onSaveCallback?: () => void
     private _snapManager: SnapManager = new SnapManager({snapRadius: 10})
     private _snapWorkerClient: SnapWorkerClient
@@ -239,6 +251,26 @@ export class Engine {
 
     get backgroundState(): BackgroundState {
         return {...this._background}
+    }
+
+    get pageFormat(): PageFormat {
+        return this._pageFormat
+    }
+
+    /** Définit le format de page (guide de mise en page), redessine et persiste. */
+    setPageFormat(format: PageFormat) {
+        this._pageFormat = format
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Bounding box du cadre de page en coordonnées monde, ou null si aucun format actif. */
+    getPageBounds(): Bounds | null {
+        if (this._pageFormat === 'none') return null
+        const portrait = this._pageFormat === 'a4-portrait'
+        const w = portrait ? Engine.A4.W : Engine.A4.H
+        const h = portrait ? Engine.A4.H : Engine.A4.W
+        return {minX: 0, minY: 0, maxX: w, maxY: h}
     }
 
     // --- Shape creation (FSM unifiée, contrat point-based) ---
@@ -770,10 +802,41 @@ export class Engine {
         ctx.restore()
     }
 
+    /**
+     * Dessine le cadre de page (guide A4) en coordonnées monde sur la couche REFERENCE.
+     * Feuille blanche + ombre portée + bordure fine, sous les shapes. Suit le pan/zoom.
+     */
+    private _drawPageGuide() {
+        const bounds = this.getPageBounds()
+        if (!bounds) return
+        const ctx = this._layers['REFERENCE'].ctx
+        const {x: tx, y: ty, scale} = this._viewTransform
+        const w = bounds.maxX - bounds.minX
+        const h = bounds.maxY - bounds.minY
+
+        ctx.save()
+        ctx.translate(tx, ty)
+        ctx.scale(scale, scale)
+        // Feuille + ombre portée. shadowBlur/Offset ne subissent PAS la transform canvas
+        // (toujours en pixels écran) : on les laisse constants pour une ombre stable au zoom.
+        ctx.shadowColor = Engine.COLORS.PAGE_SHADOW
+        ctx.shadowBlur = 12
+        ctx.shadowOffsetY = 4
+        ctx.fillStyle = 'white'
+        ctx.fillRect(bounds.minX, bounds.minY, w, h)
+        // Bordure (sans ombre)
+        ctx.shadowColor = 'transparent'
+        ctx.strokeStyle = Engine.COLORS.PAGE_BORDER
+        ctx.lineWidth = 1 / scale
+        ctx.strokeRect(bounds.minX, bounds.minY, w, h)
+        ctx.restore()
+    }
+
     // --- Drawing ---
     // excludeLayer: si fourni, les shapes appartenant à ce layer sont ignorées
     draw(excludeLayer?: LayerName) {
         this._drawReference()
+        this._drawPageGuide()
         this.clearAll()
         const byLayer = new Map<LayerName, Adaptable[]>()
         for (const shape of this._shapes) {
@@ -875,6 +938,7 @@ export class Engine {
         this._redoStack = []
         this._selectedShapeId = null
         this._title = ''
+        this._pageFormat = 'none'
         this._markGeometryDirty()
         this.overlay.clear()
         this.clearAll()
@@ -888,7 +952,12 @@ export class Engine {
     }
 
     toJSONData(): PersistedState {
-        return {title: this._title, background: {...this._background}, shapes: this._shapes.map(s => s.toJSON())}
+        return {
+            title: this._title,
+            background: {...this._background},
+            pageFormat: this._pageFormat,
+            shapes: this._shapes.map(s => s.toJSON()),
+        }
     }
 
     saveLocal() {
@@ -906,6 +975,7 @@ export class Engine {
         let shapesData: unknown[]
         let title = ''
         let background: BackgroundState | null = null
+        let pageFormat: PageFormat = 'none'
 
         if (Array.isArray(parsed)) {
             shapesData = parsed
@@ -915,6 +985,7 @@ export class Engine {
             if (parsed.background && isBackgroundState(parsed.background)) {
                 background = parsed.background
             }
+            if (isPageFormat(parsed.pageFormat)) pageFormat = parsed.pageFormat
         } else {
             console.warn('[PiNote] loadFromJSONData: format JSON invalide, état réinitialisé')
             this.resetState()
@@ -922,6 +993,7 @@ export class Engine {
         }
 
         this._title = title
+        this._pageFormat = pageFormat
         if (background) this._applyBackground(background)
 
         let skipped = 0

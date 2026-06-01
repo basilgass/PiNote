@@ -16,6 +16,9 @@ export type GeomType =
 export type ArrowStyle = 'filled' | 'open'
 export type LineStyle = 'solid' | 'dashed' | 'dotted'
 
+/** Format de page (guide de mise en page). `none` = pas de cadre. */
+export type PageFormat = 'none' | 'a4-portrait' | 'a4-landscape'
+
 export type ToolType =
     | 'pen'
     | 'eraser'

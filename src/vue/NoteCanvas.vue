@@ -43,9 +43,10 @@ const props = withDefaults(defineProps<{
 // ── Canvas & transform ───────────────────────────────────────────────────────
 
 const canvasEl = ref<HTMLDivElement | null>(null)
-const {transform, zoomIn, zoomOut, resetView, fitView} = useCanvasTransform(canvasEl, {
+const {transform, zoomIn, zoomOut, zoomTo, resetView, fitView, fitBounds} = useCanvasTransform(canvasEl, {
   panButton: 2,
   onTransformChange: () => {
+    store.viewScale = transform.scale
     store.engine?.setViewTransform(transform.x, transform.y, transform.scale)
     store.engine?.draw()
   },
@@ -598,6 +599,7 @@ onMounted(() => {
   store.registerZoom({
     zoomIn,
     zoomOut,
+    zoomTo,
     resetView,
     fitView: () => {
       const shapes = engine.value?.shapes ?? []
@@ -608,6 +610,10 @@ onMounted(() => {
       } else {
         fitView(shapes)
       }
+    },
+    fitPage: () => {
+      const bounds = engine.value?.getPageBounds()
+      if (bounds) fitBounds(bounds)
     },
   })
 })
