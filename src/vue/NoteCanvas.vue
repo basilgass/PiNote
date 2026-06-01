@@ -244,6 +244,7 @@ function onPointerDown(event: PointerEvent) {
       movePrevPos = pos
       selectionPressedId = id              // pour réduire à un objet si clic sans glissé
       store.selectionInteracting = true
+      engine.value.beginSelectionMove()    // ouvre la session d'undo de déplacement
       return
     }
     if (id) {
@@ -421,11 +422,11 @@ function onPointerUp(event: PointerEvent) {
     isMovingSelection = false
     const pos = toCanvasCoords(event)
     const movedPx = Math.hypot(pos.x - selectionMoveStart.x, pos.y - selectionMoveStart.y) * transform.scale
+    engine.value?.endSelectionMove()   // pousse l'entrée d'undo si déplacement réel (no-op sinon)
     if (movedPx <= 4 && selectionPressedId) {
       // Clic sans glissé sur un objet du lot → réduit la sélection à cet objet.
       store.highlightShape(selectionPressedId)
     } else if (movedPx > 4) {
-      engine.value?.saveLocal()
       store.refreshSelectionBounds()   // la bbox a bougé : recale la barre flottante
     }
     selectionPressedId = null

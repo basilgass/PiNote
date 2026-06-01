@@ -159,7 +159,8 @@ export class ShapeFactory {
                 const children = (data.children ?? [])
                     .map((c: any) => ShapeFactory.fromJSON(c))
                     .filter((c: Adaptable | null): c is Adaptable => c !== null)
-                return new Group(children, data.options ?? {id: ShapeFactory.generateGroupId()})
+                const opts = data.options ?? {}
+                return new Group(children, {...opts, id: opts.id ?? ShapeFactory.generateGroupId()})
             }
             const { config, options } = data
             const startConfig: ShapeStartConfig = {

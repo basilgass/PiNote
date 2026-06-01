@@ -59,6 +59,7 @@ type HistoryEntry =
     | { type: 'add'; shape: Adaptable }
     | { type: 'erase'; before: Adaptable[]; after: Adaptable[] }
     | { type: 'bulk'; before: Adaptable[]; after: Adaptable[]; selBefore: string[]; selAfter: string[] }
+    | { type: 'move'; ids: string[]; dx: number; dy: number }
 
 export class Engine {
     public bezier = false // toggle global
@@ -138,6 +139,8 @@ export class Engine {
     private _selection = new Set<string>()
     /** Session de gomme en cours : snapshot du _shapes array au début. */
     private _eraseSession: { before: Adaptable[]; layer: LayerName | null } | null = null
+    /** Session de déplacement de la sélection en cours : ids + delta total accumulé (pour l'undo). */
+    private _moveSession: { ids: string[]; dx: number; dy: number } | null = null
     private _snapGridEnabled = false
     private _snapGridSize = 80
     private _gridPreviewTimer: ReturnType<typeof setTimeout> | null = null
@@ -1158,6 +1161,12 @@ export class Engine {
         } else if (entry.type === 'bulk') {
             this._shapes = entry.before.slice()
             this._selection = new Set(entry.selBefore)   // restaure la sélection d'avant l'action
+        } else if (entry.type === 'move') {
+            for (const id of entry.ids) {
+                const shape = this._shapes.find(s => s.id === id)
+                if (shape) shape.translate(-entry.dx, -entry.dy)
+            }
+            this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.before.slice()
             // élague les ids sélectionnés qui ne font plus partie de _shapes
@@ -1179,6 +1188,12 @@ export class Engine {
         } else if (entry.type === 'bulk') {
             this._shapes = entry.after.slice()
             this._selection = new Set(entry.selAfter)    // restaure la sélection d'après l'action
+        } else if (entry.type === 'move') {
+            for (const id of entry.ids) {
+                const shape = this._shapes.find(s => s.id === id)
+                if (shape) shape.translate(entry.dx, entry.dy)
+            }
+            this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.after.slice()
         }
@@ -1228,14 +1243,34 @@ export class Engine {
         return unionBounds(this._shapes, this._selection)
     }
 
-    /** Translate tous les éléments sélectionnés du même vecteur. */
+    /** Démarre une session de déplacement (snapshot des ids + accumulateur de delta pour l'undo). */
+    beginSelectionMove() {
+        this._moveSession = {ids: [...this._selection], dx: 0, dy: 0}
+    }
+
+    /** Translate tous les éléments sélectionnés du même vecteur (accumulé dans la session si active). */
     translateSelection(dx: number, dy: number) {
         for (const id of this._selection) {
             const shape = this._shapes.find(s => s.id === id)
             if (shape) shape.translate(dx, dy)
         }
+        if (this._moveSession) {
+            this._moveSession.dx += dx
+            this._moveSession.dy += dy
+        }
         this._markGeometryDirty()
         this.draw()
+    }
+
+    /** Termine la session de déplacement : pousse une entrée d'historique si déplacement réel. */
+    endSelectionMove() {
+        const session = this._moveSession
+        this._moveSession = null
+        if (!session) return
+        if (Math.abs(session.dx) < 1e-6 && Math.abs(session.dy) < 1e-6) return
+        this._history.push({type: 'move', ids: session.ids, dx: session.dx, dy: session.dy})
+        this._redoStack = []
+        this._safeSave()
     }
 
     /** Le point (coords monde) est-il dans la bbox de groupe (+ padding visible) ? */
@@ -1261,6 +1296,15 @@ export class Engine {
     }
 
     /** Duplique tous les éléments sélectionnés (décalés de 15px), puis sélectionne les copies. Annulable. */
+    /** Retire récursivement les ids d'un JSON de shape (groupe inclus) pour forcer la régénération à la duplication. */
+    private _stripIds(json: any): void {
+        if (!json) return
+        if (json.options) delete json.options.id
+        if (json.type === 'group' && Array.isArray(json.children)) {
+            for (const child of json.children) this._stripIds(child)
+        }
+    }
+
     duplicateSelection() {
         if (this._selection.size === 0) return
         const before = this._shapes.slice()
@@ -1271,8 +1315,8 @@ export class Engine {
             if (!shape) continue
             // JSON.parse/stringify garantit une copie profonde (pas de références partagées)
             const json = JSON.parse(JSON.stringify(shape.toJSON()))
-            delete json.options.id   // force new ID
-            json.options.hidden = false
+            this._stripIds(json)     // force de nouveaux ids (groupe + enfants récursivement)
+            if (json.options) json.options.hidden = false
             const clone = ShapeFactory.fromJSON(json)
             if (!clone) continue
             clone.translate(15, 15)

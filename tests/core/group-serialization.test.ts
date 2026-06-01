@@ -24,4 +24,21 @@ describe('ShapeFactory — groupes', () => {
     expect(rg.children[0]).toBeInstanceOf(Segment)
     expect(rg.children[0].id).toBe('a')
   })
+
+  it('fromJSON régénère les ids absents (groupe + enfants) → pas de collision (duplication)', () => {
+    const json = {
+      type: 'group',
+      options: {layer: 'MAIN'},                       // pas d'id
+      children: [
+        {config: {x1: 0, y1: 0, x2: 1, y2: 1}, options: {tool: 'segment', layer: 'MAIN'}},   // pas d'id
+        {config: {x1: 2, y1: 2, x2: 3, y2: 3}, options: {tool: 'segment', layer: 'MAIN'}},   // pas d'id
+      ],
+    }
+    const g = ShapeFactory.fromJSON(json) as Group
+    expect(g).toBeInstanceOf(Group)
+    expect(g.id).toMatch(/^group-\d+$/)              // id régénéré
+    expect(g.children[0].id).toBeTruthy()
+    expect(g.children[1].id).toBeTruthy()
+    expect(g.children[0].id).not.toBe(g.children[1].id)
+  })
 })

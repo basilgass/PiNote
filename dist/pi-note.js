@@ -31491,7 +31491,13 @@ var Sk = {
 	}
 	static fromJSON(t) {
 		try {
-			if (t?.type === "group") return new Ie((t.children ?? []).map((t) => e.fromJSON(t)).filter((e) => e !== null), t.options ?? { id: e.generateGroupId() });
+			if (t?.type === "group") {
+				let n = (t.children ?? []).map((t) => e.fromJSON(t)).filter((e) => e !== null), r = t.options ?? {};
+				return new Ie(n, {
+					...r,
+					id: r.id ?? e.generateGroupId()
+				});
+			}
 			let { config: n, options: r } = t, i = {
 				tool: r.tool,
 				x: 0,
@@ -31740,6 +31746,7 @@ var Ik = class e {
 	_redoStack = [];
 	_selection = /* @__PURE__ */ new Set();
 	_eraseSession = null;
+	_moveSession = null;
 	_snapGridEnabled = !1;
 	_snapGridSize = 80;
 	_gridPreviewTimer = null;
@@ -32284,7 +32291,13 @@ var Ik = class e {
 			let t = this._shapes.indexOf(e.shape);
 			t !== -1 && this._shapes.splice(t, 1), this._selection.delete(e.shape.id);
 		} else if (e.type === "bulk") this._shapes = e.before.slice(), this._selection = new Set(e.selBefore);
-		else {
+		else if (e.type === "move") {
+			for (let t of e.ids) {
+				let n = this._shapes.find((e) => e.id === t);
+				n && n.translate(-e.dx, -e.dy);
+			}
+			this._selection = new Set(e.ids);
+		} else {
 			this._shapes = e.before.slice();
 			for (let e of [...this._selection]) this._shapes.some((t) => t.id === e) || this._selection.delete(e);
 		}
@@ -32293,7 +32306,16 @@ var Ik = class e {
 	redo() {
 		if (!this.canRedo) return;
 		let e = this._redoStack.pop();
-		e.type === "add" ? this._shapes.push(e.shape) : e.type === "bulk" ? (this._shapes = e.after.slice(), this._selection = new Set(e.selAfter)) : this._shapes = e.after.slice(), this._history.push(e), this._markGeometryDirty(), this.draw(), this._safeSave();
+		if (e.type === "add") this._shapes.push(e.shape);
+		else if (e.type === "bulk") this._shapes = e.after.slice(), this._selection = new Set(e.selAfter);
+		else if (e.type === "move") {
+			for (let t of e.ids) {
+				let n = this._shapes.find((e) => e.id === t);
+				n && n.translate(e.dx, e.dy);
+			}
+			this._selection = new Set(e.ids);
+		} else this._shapes = e.after.slice();
+		this._history.push(e), this._markGeometryDirty(), this.draw(), this._safeSave();
 	}
 	highlightShape(e) {
 		this._selection = new Set([e]), this._drawSelectionOverlay();
@@ -32316,12 +32338,28 @@ var Ik = class e {
 	getSelectionBounds() {
 		return Ek(this._shapes, this._selection);
 	}
+	beginSelectionMove() {
+		this._moveSession = {
+			ids: [...this._selection],
+			dx: 0,
+			dy: 0
+		};
+	}
 	translateSelection(e, t) {
 		for (let n of this._selection) {
 			let r = this._shapes.find((e) => e.id === n);
 			r && r.translate(e, t);
 		}
-		this._markGeometryDirty(), this.draw();
+		this._moveSession && (this._moveSession.dx += e, this._moveSession.dy += t), this._markGeometryDirty(), this.draw();
+	}
+	endSelectionMove() {
+		let e = this._moveSession;
+		this._moveSession = null, e && (Math.abs(e.dx) < 1e-6 && Math.abs(e.dy) < 1e-6 || (this._history.push({
+			type: "move",
+			ids: e.ids,
+			dx: e.dx,
+			dy: e.dy
+		}), this._redoStack = [], this._safeSave()));
 	}
 	isOverSelection(t, n) {
 		let r = this.getSelectionBounds();
@@ -32340,6 +32378,9 @@ var Ik = class e {
 			selAfter: []
 		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave();
 	}
+	_stripIds(e) {
+		if (e && (e.options && delete e.options.id, e.type === "group" && Array.isArray(e.children))) for (let t of e.children) this._stripIds(t);
+	}
 	duplicateSelection() {
 		if (this._selection.size === 0) return;
 		let e = this._shapes.slice(), t = [...this._selection], n = [];
@@ -32347,7 +32388,7 @@ var Ik = class e {
 			let t = this._shapes.find((t) => t.id === e);
 			if (!t) continue;
 			let r = JSON.parse(JSON.stringify(t.toJSON()));
-			delete r.options.id, r.options.hidden = !1;
+			this._stripIds(r), r.options && (r.options.hidden = !1);
 			let i = wk.fromJSON(r);
 			i && (i.translate(15, 15), n.push(i));
 		}
@@ -39607,7 +39648,7 @@ var Iz = { class: "note-canvas-wrapper" }, Lz = {
 					return;
 				}
 				if (d.selectedIds.length > 0 && w.value.isOverSelection(t.x, t.y)) {
-					N = !0, F = t, T = t, te = n, d.selectionInteracting = !0;
+					N = !0, F = t, T = t, te = n, d.selectionInteracting = !0, w.value.beginSelectionMove();
 					return;
 				}
 				if (n) {
@@ -39701,7 +39742,7 @@ var Iz = { class: "note-canvas-wrapper" }, Lz = {
 			if (N) {
 				N = !1;
 				let t = De(e), n = Math.hypot(t.x - F.x, t.y - F.y) * h.scale;
-				n <= 4 && te ? d.highlightShape(te) : n > 4 && (w.value?.saveLocal(), d.refreshSelectionBounds()), te = null, d.selectionInteracting = !1, d.syncFromEngine();
+				w.value?.endSelectionMove(), n <= 4 && te ? d.highlightShape(te) : n > 4 && d.refreshSelectionBounds(), te = null, d.selectionInteracting = !1, d.syncFromEngine();
 				return;
 			}
 			if (D) {
