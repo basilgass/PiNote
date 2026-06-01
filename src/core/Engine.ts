@@ -1,5 +1,5 @@
 import {Layer} from "@core/Layer"
-import {BackgroundMode, BackgroundState, LayerName, ToolType} from "../types"
+import {BackgroundMode, BackgroundState, LayerName, PageFormat, ToolType} from "../types"
 import {
     Adaptable,
     isPointBased,
@@ -11,10 +11,11 @@ import {
 import {AbstractShape} from "../shapes/AbstractShape"
 import {AbstractWidgetShape} from "../shapes/AbstractWidgetShape"
 import {Stroke} from "../shapes/Stroke"
-import {Point} from "../shapes/GeometryTypes"
+import {Bounds, Point} from "../shapes/GeometryTypes"
 import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
+import {pickShapesInRect} from "@core/selection-pick"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
 import type {SnapResult} from "../snap/SnapResult"
@@ -25,7 +26,12 @@ import {TextShape} from "../shapes/TextShape"
 interface PersistedState {
     title?: string
     background?: BackgroundState
+    pageFormat?: PageFormat
     shapes?: unknown[]
+}
+
+function isPageFormat(value: unknown): value is PageFormat {
+    return value === 'none' || value === 'a4-portrait' || value === 'a4-landscape'
 }
 
 function isPersistedState(value: unknown): value is PersistedState {
@@ -34,6 +40,7 @@ function isPersistedState(value: unknown): value is PersistedState {
     if (v.title !== undefined && typeof v.title !== 'string') return false
     if (v.shapes !== undefined && !Array.isArray(v.shapes)) return false
     if (v.background !== undefined && !isBackgroundState(v.background)) return false
+    if (v.pageFormat !== undefined && !isPageFormat(v.pageFormat)) return false
     return true
 }
 
@@ -79,6 +86,7 @@ export class Engine {
     private static readonly COLORS = {
         SELECTION: '#3b82f6',          // bounding box + handles move/duplicate
         SELECTION_DELETE: '#ef4444',          // handle delete
+        MARQUEE_FILL: 'rgba(59, 130, 246, 0.12)',   // remplissage du rectangle de sélection
         REFERENCE_BORDER: '#aaaaaa',          // bordure du PDF de référence
         POINT_VALIDATED: '#888',             // points déjà commit
         POINT_FIRST_RING: '#22c55e',          // anneau 1er point (closable)
@@ -88,7 +96,12 @@ export class Engine {
         HOLD_PENDING_BG: 'rgba(0, 120, 255, 0.20)',
         HOLD_ADJUSTING: 'rgba(0, 180, 80, 0.95)',
         EXPORT_BG: 'white',
+        PAGE_BORDER: '#c0c0c0',               // bordure du cadre de page (guide A4)
+        PAGE_SHADOW: 'rgba(0, 0, 0, 0.18)',   // ombre portée du cadre de page
     } as const
+
+    /** Dimensions A4 en pixels CSS @ 96 DPI (210 × 297 mm). Indépendant du devicePixelRatio. */
+    private static readonly A4 = {W: 794, H: 1123} as const
 
     private container: HTMLDivElement
     private overlay!: Layer
@@ -107,6 +120,7 @@ export class Engine {
         hex: {size: 40, color: '#777777', lineWidth: 1, orientation: 'pointy'},
     }
     private _pageId = 'default'
+    private _pageFormat: PageFormat = 'none'
     private _onSaveCallback?: () => void
     private _snapManager: SnapManager = new SnapManager({snapRadius: 10})
     private _snapWorkerClient: SnapWorkerClient
@@ -119,7 +133,8 @@ export class Engine {
     private _referenceBitmap: ImageBitmap | null = null
     private _history: HistoryEntry[] = []
     private _redoStack: HistoryEntry[] = []
-    private _selectedShapeId: string | null = null
+    /** Sélection multiple : ids d'éléments de premier niveau de `_shapes` (ordre d'insertion). */
+    private _selection = new Set<string>()
     /** Session de gomme en cours : snapshot du _shapes array au début. */
     private _eraseSession: { before: Adaptable[]; layer: LayerName | null } | null = null
     private _snapGridEnabled = false
@@ -239,6 +254,26 @@ export class Engine {
 
     get backgroundState(): BackgroundState {
         return {...this._background}
+    }
+
+    get pageFormat(): PageFormat {
+        return this._pageFormat
+    }
+
+    /** Définit le format de page (guide de mise en page), redessine et persiste. */
+    setPageFormat(format: PageFormat) {
+        this._pageFormat = format
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Bounding box du cadre de page en coordonnées monde, ou null si aucun format actif. */
+    getPageBounds(): Bounds | null {
+        if (this._pageFormat === 'none') return null
+        const portrait = this._pageFormat === 'a4-portrait'
+        const w = portrait ? Engine.A4.W : Engine.A4.H
+        const h = portrait ? Engine.A4.H : Engine.A4.W
+        return {minX: 0, minY: 0, maxX: w, maxY: h}
     }
 
     // --- Shape creation (FSM unifiée, contrat point-based) ---
@@ -770,10 +805,41 @@ export class Engine {
         ctx.restore()
     }
 
+    /**
+     * Dessine le cadre de page (guide A4) en coordonnées monde sur la couche REFERENCE.
+     * Feuille blanche + ombre portée + bordure fine, sous les shapes. Suit le pan/zoom.
+     */
+    private _drawPageGuide() {
+        const bounds = this.getPageBounds()
+        if (!bounds) return
+        const ctx = this._layers['REFERENCE'].ctx
+        const {x: tx, y: ty, scale} = this._viewTransform
+        const w = bounds.maxX - bounds.minX
+        const h = bounds.maxY - bounds.minY
+
+        ctx.save()
+        ctx.translate(tx, ty)
+        ctx.scale(scale, scale)
+        // Feuille + ombre portée. shadowBlur/Offset ne subissent PAS la transform canvas
+        // (toujours en pixels écran) : on les laisse constants pour une ombre stable au zoom.
+        ctx.shadowColor = Engine.COLORS.PAGE_SHADOW
+        ctx.shadowBlur = 12
+        ctx.shadowOffsetY = 4
+        ctx.fillStyle = 'white'
+        ctx.fillRect(bounds.minX, bounds.minY, w, h)
+        // Bordure (sans ombre)
+        ctx.shadowColor = 'transparent'
+        ctx.strokeStyle = Engine.COLORS.PAGE_BORDER
+        ctx.lineWidth = 1 / scale
+        ctx.strokeRect(bounds.minX, bounds.minY, w, h)
+        ctx.restore()
+    }
+
     // --- Drawing ---
     // excludeLayer: si fourni, les shapes appartenant à ce layer sont ignorées
     draw(excludeLayer?: LayerName) {
         this._drawReference()
+        this._drawPageGuide()
         this.clearAll()
         const byLayer = new Map<LayerName, Adaptable[]>()
         for (const shape of this._shapes) {
@@ -873,8 +939,9 @@ export class Engine {
         this._shapes = []
         this._history = []
         this._redoStack = []
-        this._selectedShapeId = null
+        this._selection.clear()
         this._title = ''
+        this._pageFormat = 'none'
         this._markGeometryDirty()
         this.overlay.clear()
         this.clearAll()
@@ -888,7 +955,12 @@ export class Engine {
     }
 
     toJSONData(): PersistedState {
-        return {title: this._title, background: {...this._background}, shapes: this._shapes.map(s => s.toJSON())}
+        return {
+            title: this._title,
+            background: {...this._background},
+            pageFormat: this._pageFormat,
+            shapes: this._shapes.map(s => s.toJSON()),
+        }
     }
 
     saveLocal() {
@@ -906,6 +978,7 @@ export class Engine {
         let shapesData: unknown[]
         let title = ''
         let background: BackgroundState | null = null
+        let pageFormat: PageFormat = 'none'
 
         if (Array.isArray(parsed)) {
             shapesData = parsed
@@ -915,6 +988,7 @@ export class Engine {
             if (parsed.background && isBackgroundState(parsed.background)) {
                 background = parsed.background
             }
+            if (isPageFormat(parsed.pageFormat)) pageFormat = parsed.pageFormat
         } else {
             console.warn('[PiNote] loadFromJSONData: format JSON invalide, état réinitialisé')
             this.resetState()
@@ -922,6 +996,7 @@ export class Engine {
         }
 
         this._title = title
+        this._pageFormat = pageFormat
         if (background) this._applyBackground(background)
 
         let skipped = 0
@@ -947,7 +1022,7 @@ export class Engine {
 
         this._history = []
         this._redoStack = []
-        this._selectedShapeId = null
+        this._selection.clear()
         this._markGeometryDirty()
         this.draw()
         this._safeSave()
@@ -1077,12 +1152,12 @@ export class Engine {
         if (entry.type === 'add') {
             const idx = this._shapes.indexOf(entry.shape)
             if (idx !== -1) this._shapes.splice(idx, 1)
-            if (this._selectedShapeId === entry.shape.id) this._selectedShapeId = null
+            this._selection.delete(entry.shape.id)
         } else {
             this._shapes = entry.before.slice()
-            // désélectionne si la shape ne fait plus partie du _shapes
-            if (this._selectedShapeId && !this._shapes.some(s => s.id === this._selectedShapeId)) {
-                this._selectedShapeId = null
+            // élague les ids sélectionnés qui ne font plus partie de _shapes
+            for (const id of [...this._selection]) {
+                if (!this._shapes.some(s => s.id === id)) this._selection.delete(id)
             }
         }
         this._redoStack.push(entry)
@@ -1106,20 +1181,121 @@ export class Engine {
     }
 
     // --- Highlight & sélection ---
+
+    /** Sélection unique (compat sidebar / panneau Propriétés). Remplace toute sélection. */
     highlightShape(id: string) {
-        this._selectedShapeId = id
+        this._selection = new Set([id])
         this._drawSelectionOverlay()
     }
 
     clearHighlight() {
-        this._selectedShapeId = null
+        this._selection.clear()
         this.overlay.clear()
+    }
+
+    /** Remplace la sélection par l'ensemble `ids`. */
+    selectMany(ids: string[]) {
+        this._selection = new Set(ids)
+        this._drawSelectionOverlay()
+    }
+
+    /** Ajoute ou retire `id` de la sélection (Shift+clic). */
+    toggleSelection(id: string) {
+        if (this._selection.has(id)) this._selection.delete(id)
+        else this._selection.add(id)
+        this._drawSelectionOverlay()
+    }
+
+    clearSelection() {
+        this._selection.clear()
+        this.overlay.clear()
+    }
+
+    isSelected(id: string): boolean {
+        return this._selection.has(id)
+    }
+
+    /**
+     * Sélectionne tous les éléments de premier niveau qui touchent `rect`.
+     * `additive` (Shift) : fusionne avec la sélection courante au lieu de la remplacer.
+     */
+    selectInRect(rect: Bounds, additive: boolean) {
+        const ids = pickShapesInRect(this._shapes, rect)
+        if (additive) for (const id of ids) this._selection.add(id)
+        else this._selection = new Set(ids)
+        this._drawSelectionOverlay()
+    }
+
+    /**
+     * Dessine le rectangle de marquee (coords monde) sur l'overlay, ou l'efface
+     * et redessine la sélection si `rect` est null.
+     */
+    drawMarquee(rect: Bounds | null, additive = false) {
+        this.overlay.clear()
+        if (!rect) {
+            this._drawSelectionOverlay()
+            return
+        }
+        const {x: tx, y: ty, scale} = this._viewTransform
+        const ctx = this.overlay.ctx
+        ctx.save()
+        ctx.translate(tx, ty)
+        ctx.scale(scale, scale)
+        // Aperçu live : ce qui serait sélectionné (+ la sélection existante en mode additif).
+        const preview = new Set(pickShapesInRect(this._shapes, rect))
+        if (additive) for (const id of this._selection) preview.add(id)
+        this._outlineShapes(ctx, preview, scale)
+        // Rectangle de marquee par-dessus.
+        const w = rect.maxX - rect.minX
+        const h = rect.maxY - rect.minY
+        ctx.fillStyle = Engine.COLORS.MARQUEE_FILL
+        ctx.fillRect(rect.minX, rect.minY, w, h)
+        ctx.strokeStyle = Engine.COLORS.SELECTION
+        ctx.lineWidth = 1 / scale
+        ctx.setLineDash([4 / scale, 3 / scale])
+        ctx.strokeRect(rect.minX, rect.minY, w, h)
+        ctx.setLineDash([])
+        ctx.restore()
     }
 
     private _drawSelectionOverlay() {
         this.overlay.clear()
-        if (!this._selectedShapeId) return
-        const shape = this._shapes.find(s => s.id === this._selectedShapeId) as AbstractShape | undefined
+        if (this._selection.size === 0) return
+        if (this._selection.size === 1) {
+            this._drawSingleSelection([...this._selection][0])
+            return
+        }
+        // Sélection multiple : contour pointillé par objet (bbox de groupe + handles → Phase 2).
+        const {x: tx, y: ty, scale} = this._viewTransform
+        const ctx = this.overlay.ctx
+        ctx.save()
+        ctx.translate(tx, ty)
+        ctx.scale(scale, scale)
+        this._outlineShapes(ctx, this._selection, scale)
+        ctx.restore()
+    }
+
+    /** Contour pointillé (bbox + padding) autour de chaque shape de `ids`. Le ctx doit déjà être transformé (pan/zoom). */
+    private _outlineShapes(ctx: CanvasRenderingContext2D, ids: Iterable<string>, scale: number) {
+        ctx.strokeStyle = Engine.COLORS.SELECTION
+        ctx.lineWidth = 1.5 / scale
+        ctx.setLineDash([5 / scale, 4 / scale])
+        const pad = Engine.HIT.SELECTION_PAD_PX / scale
+        for (const id of ids) {
+            const shape = this._shapes.find(s => s.id === id) as AbstractShape | undefined
+            const bounds = shape?.getBounds()
+            if (!bounds) continue
+            ctx.strokeRect(
+                bounds.minX - pad, bounds.minY - pad,
+                bounds.maxX - bounds.minX + pad * 2, bounds.maxY - bounds.minY + pad * 2
+            )
+        }
+        ctx.setLineDash([])
+    }
+
+    /** Rendu de la sélection unique : bbox + handles move/duplicate/delete (inchangé). */
+    private _drawSingleSelection(id: string) {
+        const shape = this._shapes.find(s => s.id === id) as AbstractShape | undefined
         if (!shape) return
         const bounds = shape.getBounds()
         if (!bounds) return
@@ -1191,7 +1367,11 @@ export class Engine {
     }
 
     get selectedShapeId(): string | null {
-        return this._selectedShapeId
+        return this._selection.size === 1 ? [...this._selection][0] : null
+    }
+
+    get selectedIds(): string[] {
+        return [...this._selection]
     }
 
     private _handlePositions(bounds: ReturnType<AbstractShape['getBounds']>) {
@@ -1209,8 +1389,9 @@ export class Engine {
     }
 
     private _isOverHandle(kind: HandleKind, x: number, y: number): boolean {
-        if (!this._selectedShapeId) return false
-        const shape = this._shapes.find(s => s.id === this._selectedShapeId) as AbstractShape | undefined
+        const selId = this.selectedShapeId
+        if (!selId) return false
+        const shape = this._shapes.find(s => s.id === selId) as AbstractShape | undefined
         if (!shape) return false
         const pos = this._handlePositions(shape.getBounds())
         if (!pos) return false
@@ -1237,7 +1418,7 @@ export class Engine {
         this._history.push({ type: 'add', shape: clone })
         this._redoStack = []
         this._markGeometryDirty()
-        this._selectedShapeId = clone.id
+        this._selection = new Set([clone.id])
         this.draw()
         this._safeSave()
         return clone.id
@@ -1277,6 +1458,7 @@ export class Engine {
         const idx = this._shapes.findIndex(s => s.id === id)
         if (idx === -1) return
         const [removed] = this._shapes.splice(idx, 1)
+        this._selection.delete(id)
         this._markGeometryDirty()
         this.draw()
         try {

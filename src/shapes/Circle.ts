@@ -2,6 +2,7 @@ import {AbstractShape} from "./AbstractShape"
 import {AbstractPointShape} from "./AbstractPointShape"
 import {Bounds, CircleGeom, Point, Segment, SnapCandidate} from "./GeometryTypes"
 import {ShapeOptions} from "./Adaptable"
+import {circleIntersectsRect} from "./rect-intersect"
 import type {StrokePoint, ToolMode} from "../types"
 
 export interface CircleConfig {
@@ -201,6 +202,11 @@ export class Circle extends AbstractPointShape {
             maxX: this.cx + this.radius,
             maxY: this.cy + this.radius,
         }
+    }
+
+    override intersectsRect(rect: Bounds): boolean {
+        if (this.radius < 1e-6) return false
+        return circleIntersectsRect(this.cx, this.cy, this.radius, rect)
     }
 
     override rasterize(step = 2): StrokePoint[] {

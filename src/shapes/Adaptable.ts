@@ -46,6 +46,10 @@ export interface Adaptable extends Capabilities {
     hidden: boolean
     translate(dx: number, dy: number): void
     hitTest(x: number, y: number, tolerance: number): boolean
+    /** Met la shape à l'échelle uniforme `factor` autour du point `pivot`. */
+    scale(factor: number, pivot: Point): void
+    /** La shape touche-t-elle le rectangle (intersection, pas inclusion) ? */
+    intersectsRect(rect: Bounds): boolean
 }
 
 // =============================================================================

@@ -1,6 +1,7 @@
 import {ArrowStyle, LayerName, LineStyle, StrokePoint, ToolType} from "../types"
 import {Adaptable, ShapeOptions} from "./Adaptable"
-import {Bounds, CircleGeom, Segment, SnapCandidate} from "./GeometryTypes"
+import {Bounds, CircleGeom, Point, Segment, SnapCandidate} from "./GeometryTypes"
+import {segmentIntersectsRect} from "./rect-intersect"
 
 export interface ShapeConfig {
     id: string
@@ -107,6 +108,25 @@ export abstract class AbstractShape implements Adaptable {
 
     abstract translate(dx: number, dy: number): void
     abstract hitTest(x: number, y: number, tolerance: number): boolean
+    abstract scale(factor: number, pivot: Point): void
+
+    /**
+     * Test « qui touche » par défaut : rejet rapide par bounds, puis test
+     * de chaque segment géométrique contre le rectangle. Les shapes sans
+     * segments mais dont les bounds recouvrent le rect renvoient true (cas
+     * grossier ; Circle/Arc overrident pour leur courbe).
+     */
+    intersectsRect(rect: Bounds): boolean {
+        const b = this.getBounds()
+        if (!b) return false
+        if (b.maxX < rect.minX || b.minX > rect.maxX || b.maxY < rect.minY || b.minY > rect.maxY) return false
+        const segs = this.getSegments()
+        if (segs.length === 0) return true
+        for (const s of segs) {
+            if (segmentIntersectsRect(s.a.x, s.a.y, s.b.x, s.b.y, rect)) return true
+        }
+        return false
+    }
 
     protected static distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
         const dx = bx - ax, dy = by - ay

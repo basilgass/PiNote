@@ -1,6 +1,6 @@
 import { AbstractWidgetShape } from './AbstractWidgetShape'
 import type { ShapeOptions } from './Adaptable'
-import type { Bounds, CircleGeom, Segment, SnapCandidate } from './GeometryTypes'
+import type { Bounds, CircleGeom, Point, Segment, SnapCandidate } from './GeometryTypes'
 import { parseContent } from '../math/parse-content'
 import { renderParagraphs, wrapLines, drawLines, computeTotalHeight } from '../math/text-layout'
 import type { RenderedLine } from '../math/types'
@@ -57,6 +57,12 @@ export class TextShape extends AbstractWidgetShape {
         } else {
             this.maxWidth = 0
         }
+    }
+
+    override scale(factor: number, pivot: Point): void {
+        super.scale(factor, pivot)   // met _points + width à l'échelle, resync x/y/maxWidth
+        this.fontSize *= factor
+        this.scheduleRender()
     }
 
     private _currentRenderKey(): string {

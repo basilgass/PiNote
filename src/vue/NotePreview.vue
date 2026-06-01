@@ -12,8 +12,9 @@ const store = useNoteStore()
 const canvasEl = ref<HTMLDivElement | null>(null)
 let engine: Engine | null = null
 
-const {transform, zoomIn, zoomOut, resetView, fitView} = useCanvasTransform(canvasEl, {
+const {transform, zoomIn, zoomOut, zoomTo, resetView, fitView, fitBounds} = useCanvasTransform(canvasEl, {
     onTransformChange: () => {
+        store.viewScale = transform.scale
         engine?.setViewTransform(transform.x, transform.y, transform.scale)
         engine?.draw()
     },
@@ -31,7 +32,14 @@ onMounted(() => {
     engine.setPageId(pageId)
     engine.loadLocal()
 
-    store.registerZoom({zoomIn, zoomOut, resetView, fitView: onFitView})
+    store.registerZoom({
+        zoomIn, zoomOut, zoomTo, resetView,
+        fitView: onFitView,
+        fitPage: () => {
+            const bounds = engine?.getPageBounds()
+            if (bounds) fitBounds(bounds)
+        },
+    })
     onFitView()
 })
 

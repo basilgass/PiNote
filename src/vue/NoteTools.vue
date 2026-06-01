@@ -166,6 +166,11 @@ const layerLabel = computed(() => {
 	if (l === null || l === undefined) return 'T'
 	return l[0]
 })
+
+// Toggle fit/reset (mode large) : à 100 % on propose "tout afficher", sinon "réinitialiser".
+const fitToggleIsFit = computed(() => Math.abs(store.viewScale - 1) < 0.01)
+const fitToggleIcon = computed(() => fitToggleIsFit.value ? 'expand' : 'compress')
+const fitToggleTitle = computed(() => fitToggleIsFit.value ? 'Tout afficher' : 'Réinitialiser (100 %)')
 </script>
 
 <template>
@@ -229,11 +234,19 @@ const layerLabel = computed(() => {
 				{{ layerLabel }}
 			</button>
 
-			<!-- Zoom : inline desktop, popover mobile -->
-			<ZoomControls class="nt-zoom-inline" />
+			<!-- Toggle fit/reset (mode large uniquement) -->
 			<button
-				class="nt-chip nt-chip-zoom-mobile"
-				title="Zoom"
+				class="nt-chip nt-chip-fit-large"
+				:title="fitToggleTitle"
+				@click="store.toggleFitReset()"
+			>
+				<PiIcon :icon="fitToggleIcon" />
+			</button>
+
+			<!-- Zoom / mise en page : bouton unique, popover pour toutes les résolutions -->
+			<button
+				class="nt-chip"
+				title="Zoom et mise en page"
 				@click="openPopover('zoom')"
 			>
 				<PiIcon icon="magnifying-glass-plus" />
@@ -322,9 +335,9 @@ const layerLabel = computed(() => {
 
 	<Popover
 		v-model="popover.zoom"
-		title="Zoom"
+		title="Zoom et mise en page"
 	>
-		<ZoomControls class="nt-zoom-popover" />
+		<ZoomControls />
 	</Popover>
 
 	<Popover

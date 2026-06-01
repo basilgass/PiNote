@@ -43,9 +43,10 @@ const props = withDefaults(defineProps<{
 // ── Canvas & transform ───────────────────────────────────────────────────────
 
 const canvasEl = ref<HTMLDivElement | null>(null)
-const {transform, zoomIn, zoomOut, resetView, fitView} = useCanvasTransform(canvasEl, {
+const {transform, zoomIn, zoomOut, zoomTo, resetView, fitView, fitBounds} = useCanvasTransform(canvasEl, {
   panButton: 2,
   onTransformChange: () => {
+    store.viewScale = transform.scale
     store.engine?.setViewTransform(transform.x, transform.y, transform.scale)
     store.engine?.draw()
   },
@@ -60,6 +61,11 @@ const engine = shallowRef<Engine | undefined>(undefined)
 let isMovingShape = false
 let isDuplicatingShape = false
 let movePrevPos = {x: 0, y: 0}
+
+// Marquee (rectangle de sélection — outil select, glisser sur le vide)
+let isMarqueeing = false
+let marqueeStart = {x: 0, y: 0}
+let marqueeAdditive = false
 
 // Pan manuel (outil 'move')
 let isPanning = false
@@ -228,17 +234,33 @@ function onPointerDown(event: PointerEvent) {
     }
   }
 
-  // Outil select : clic pour sélectionner ou commencer un déplacement
+  // Outil select : clic / Shift+clic / glisser-vide (marquee)
   if (store.tool.tool === 'select') {
     const id = engine.value.findShapeAt(pos.x, pos.y)
-    if (id && id === store.selectedShapeId) {
+    if (event.shiftKey) {
+      if (id) {
+        store.toggleInSelection(id)        // Shift+clic objet : ajoute/retire
+      } else {
+        isMarqueeing = true                // Shift+glisser vide : marquee additif
+        marqueeStart = pos
+        marqueeAdditive = true
+      }
+      return
+    }
+    // Clic sur l'unique objet déjà sélectionné : démarre un déplacement (mono, cf. Phase 2)
+    if (id && store.selectedIds.length === 1 && store.selectedIds[0] === id) {
       isMovingShape = true
       movePrevPos = pos
-    } else if (id) {
-      store.highlightShape(id)
-    } else {
-      store.highlightShape(null)
+      return
     }
+    if (id) {
+      store.highlightShape(id)             // sélection unique (remplace)
+      return
+    }
+    // Clic/glisser sur le vide : amorce un marquee (la désélection se fait au pointerup si pas de glissé)
+    isMarqueeing = true
+    marqueeStart = pos
+    marqueeAdditive = false
     return
   }
 
@@ -331,6 +353,17 @@ function onPointerMove(event: PointerEvent) {
     return
   }
 
+  if (isMarqueeing) {
+    const pos = toCanvasCoords(event)
+    engine.value?.drawMarquee({
+      minX: Math.min(marqueeStart.x, pos.x),
+      minY: Math.min(marqueeStart.y, pos.y),
+      maxX: Math.max(marqueeStart.x, pos.x),
+      maxY: Math.max(marqueeStart.y, pos.y),
+    }, marqueeAdditive)
+    return
+  }
+
   // Long-press : phase 'pending' (timer en cours)
   if (holdPhase === 'pending') {
     const dx = event.clientX - holdStartClient.x
@@ -397,8 +430,8 @@ function onPointerUp(event: PointerEvent) {
   if (isDuplicatingShape) {
     isDuplicatingShape = false
     if (store.selectedShapeId) {
-      const newId = engine.value?.duplicateShape(store.selectedShapeId) ?? null
-      store.selectedShapeId = newId
+      engine.value?.duplicateShape(store.selectedShapeId)
+      store.syncSelectionFromEngine()
     }
     store.syncFromEngine()
     return
@@ -409,6 +442,28 @@ function onPointerUp(event: PointerEvent) {
     if (canvasEl.value) canvasEl.value.style.cursor = ''
     engine.value?.saveLocal()
     store.syncFromEngine()
+    return
+  }
+
+  if (isMarqueeing) {
+    isMarqueeing = false
+    const pos = toCanvasCoords(event)
+    const dx = pos.x - marqueeStart.x
+    const dy = pos.y - marqueeStart.y
+    const movedPx = Math.hypot(dx, dy) * transform.scale
+    if (movedPx > 4) {
+      engine.value?.selectInRect({
+        minX: Math.min(marqueeStart.x, pos.x),
+        minY: Math.min(marqueeStart.y, pos.y),
+        maxX: Math.max(marqueeStart.x, pos.x),
+        maxY: Math.max(marqueeStart.y, pos.y),
+      }, marqueeAdditive)
+      store.syncSelectionFromEngine()
+    } else if (!marqueeAdditive) {
+      store.clearSelection()               // clic simple sur le vide : désélectionne
+    } else {
+      engine.value?.drawMarquee(null)      // Shift+clic vide sans glissé : efface le marquee
+    }
     return
   }
 
@@ -531,8 +586,8 @@ watch(() => store.tool.tool, (newTool) => {
     engine.value?.endErase()
     store.syncFromEngine()
   }
-  if (newTool !== 'select' && store.selectedShapeId) {
-    store.highlightShape(null)
+  if (newTool !== 'select' && store.selectedIds.length) {
+    store.clearSelection()
   }
 })
 
@@ -598,6 +653,7 @@ onMounted(() => {
   store.registerZoom({
     zoomIn,
     zoomOut,
+    zoomTo,
     resetView,
     fitView: () => {
       const shapes = engine.value?.shapes ?? []
@@ -608,6 +664,10 @@ onMounted(() => {
       } else {
         fitView(shapes)
       }
+    },
+    fitPage: () => {
+      const bounds = engine.value?.getPageBounds()
+      if (bounds) fitBounds(bounds)
     },
   })
 })

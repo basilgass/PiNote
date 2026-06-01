@@ -2,7 +2,7 @@ import {defineStore} from 'pinia'
 import {reactive, ref, shallowRef} from 'vue'
 import type {Engine} from '@core/Engine'
 import type {Adaptable, ShapePatch} from '../shapes/Adaptable'
-import type {BackgroundState, LayerName, ToolConfig, ToolMemory, ToolType} from '../types'
+import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
 import {ShapeFactory} from '@core/ShapeFactory'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
@@ -40,9 +40,14 @@ export const useNoteStore = defineStore('note', () => {
   const _zoom = ref<{
     zoomIn: () => void
     zoomOut: () => void
+    zoomTo: (scale: number) => void
     resetView: () => void
     fitView: () => void
+    fitPage: () => void
   } | null>(null)
+
+  /** Échelle de zoom courante (1 = 100 %), synchronisée par NoteCanvas via onTransformChange. */
+  const viewScale = ref(1)
 
   /** Enregistre les fonctions de zoom depuis useCanvasTransform */
   function registerZoom(handlers: typeof _zoom.value) {
@@ -144,6 +149,8 @@ export const useNoteStore = defineStore('note', () => {
 
   const shapes = ref<Adaptable[]>([])
   const selectedShapeId = ref<string | null>(null)
+  /** Sélection multiple (ids de premier niveau). Source : Engine. `selectedShapeId` reste l'unique id si len === 1. */
+  const selectedIds = ref<string[]>([])
   const canUndo = ref(false)
   const canRedo = ref(false)
   const layers = ref<LayerName[]>([])
@@ -167,11 +174,8 @@ export const useNoteStore = defineStore('note', () => {
 
   /** Supprime une forme. Désélectionne si elle était active. */
   function destroyShape(id: string) {
-    if (selectedShapeId.value === id) {
-      selectedShapeId.value = null
-      engine.value?.clearHighlight()
-    }
     engine.value?.destroyById(id)
+    syncSelectionFromEngine()
     syncFromEngine()
   }
 
@@ -181,11 +185,36 @@ export const useNoteStore = defineStore('note', () => {
     syncFromEngine()
   }
 
-  /** Sélectionne et met en surbrillance une forme (null pour désélectionner) */
+  /** Sélectionne une forme unique (null pour désélectionner). */
   function highlightShape(id: string | null) {
-    selectedShapeId.value = id
     if (id) engine.value?.highlightShape(id)
     else engine.value?.clearHighlight()
+    syncSelectionFromEngine()
+  }
+
+  /** Resynchronise selectedIds + selectedShapeId depuis l'état de l'engine. */
+  function syncSelectionFromEngine() {
+    const ids = engine.value?.selectedIds ?? []
+    selectedIds.value = ids
+    selectedShapeId.value = ids.length === 1 ? ids[0] : null
+  }
+
+  /** Vide la sélection. */
+  function clearSelection() {
+    engine.value?.clearSelection()
+    syncSelectionFromEngine()
+  }
+
+  /** Ajoute/retire un objet de la sélection (Shift+clic). */
+  function toggleInSelection(id: string) {
+    engine.value?.toggleSelection(id)
+    syncSelectionFromEngine()
+  }
+
+  /** Remplace la sélection par l'ensemble fourni. */
+  function selectMany(ids: string[]) {
+    engine.value?.selectMany(ids)
+    syncSelectionFromEngine()
   }
 
   /** Met à jour les propriétés d'une forme existante */
@@ -211,6 +240,20 @@ export const useNoteStore = defineStore('note', () => {
 
   const title = ref<string>('')
   const snapGrid = reactive({ enabled: _cfg.defaults.snapEnabled, size: _cfg.defaults.snapSize })
+
+  /** Format de page courant (guide de mise en page). Mémorisé par page via l'Engine. */
+  const pageFormat = ref<PageFormat>('none')
+
+  /**
+   * Bascule le format de page. Re-sélectionner le format actif le désactive (retour à 'none').
+   * Quand un format est activé, recadre la vue sur la page.
+   */
+  function setPageFormat(format: PageFormat) {
+    const next = pageFormat.value === format ? 'none' : format
+    pageFormat.value = next
+    engine.value?.setPageFormat(next)
+    if (next !== 'none') _zoom.value?.fitPage()
+  }
 
   function setBackground(state: BackgroundState) {
     backgroundState.value = state
@@ -240,6 +283,7 @@ export const useNoteStore = defineStore('note', () => {
   function clearAll() {
     engine.value?.resetAll()
     selectedShapeId.value = null
+    selectedIds.value = []
     syncFromEngine()
   }
 
@@ -340,8 +384,10 @@ export const useNoteStore = defineStore('note', () => {
   function _syncEngineState() {
     if (!engine.value) return
     backgroundState.value = engine.value.backgroundState
+    pageFormat.value = engine.value.pageFormat
     title.value = engine.value.title
     selectedShapeId.value = null
+    selectedIds.value = []
     engine.value.clearHighlight()
     syncFromEngine()
   }
@@ -522,6 +568,7 @@ export const useNoteStore = defineStore('note', () => {
       engine.value.saveLocal()
     }
     selectedShapeId.value = null
+    selectedIds.value = []
     title.value = ''
     backgroundState.value = { mode: 'none', grid: { size: 80, color: '#777777', lineWidth: 1 }, ruled: { spacing: 40, color: '#777777', lineWidth: 1 }, hex: { size: 40, color: '#777777', lineWidth: 1, orientation: 'pointy' } }
     syncFromEngine()
@@ -576,6 +623,18 @@ export const useNoteStore = defineStore('note', () => {
   function resetView() { _zoom.value?.resetView() }
   function fitView()   { _zoom.value?.fitView() }
 
+  /** Zoom absolu vers une échelle cible (1 = 100 %). */
+  function setZoom(scale: number) { _zoom.value?.zoomTo(scale) }
+
+  /**
+   * Bouton toggle (mode large) : si le zoom est ~100 %, recadre tout le contenu (fitView) ;
+   * sinon réinitialise la vue à 100 % (resetView).
+   */
+  function toggleFitReset() {
+    if (Math.abs(viewScale.value - 1) < 0.01) fitView()
+    else resetView()
+  }
+
   // ────────────────────────────────────────────────────────────────────────
   return {
     // Engine
@@ -584,12 +643,13 @@ export const useNoteStore = defineStore('note', () => {
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth, setToolColor,
     primaryColor, activeColorSlot, setActiveColorSlot,
     // Formes
-    shapes, selectedShapeId, canUndo, canRedo, layers,
-    syncFromEngine, undo, redo,
+    shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
+    syncFromEngine, syncSelectionFromEngine, undo, redo,
     destroyShape, toggleShapeVisibility, highlightShape, updateShapeProps,
+    clearSelection, toggleInSelection, selectMany,
     toggleLayerVisibility,
     // Canvas
-    backgroundState, title, snapGrid,
+    backgroundState, title, snapGrid, pageFormat, setPageFormat,
     setBackground, setTitle, setSnapGrid, clearAll, exportPNG, exportJSON, importJSON,
     // Pages
     currentPageId, pages, expiredPages,
@@ -600,7 +660,7 @@ export const useNoteStore = defineStore('note', () => {
     // UI
     sidebarOpen,
     // Zoom
-    zoomIn, zoomOut, resetView, fitView,
+    zoomIn, zoomOut, resetView, fitView, viewScale, setZoom, toggleFitReset,
     // Pointer classification
     pointerClassifier, pointerSnapshot, palmDetectionEnabled, setPalmDetectionEnabled,
   }

@@ -298,10 +298,8 @@
   line-height: 1;
 }
 
-/* Zoom inline (desktop) */
-.nt-zoom-inline { display: inline-flex; gap: 4px; }
-.nt-zoom-inline .btn { padding: 4px 6px; }
-.nt-chip-zoom-mobile { display: none; }
+/* Toggle fit/reset (desktop uniquement) */
+.nt-chip-fit-large { display: inline-flex; }
 
 /* Popover : contenu spécifique */
 .nt-confirm {
@@ -373,10 +371,45 @@
   line-height: 1.2;
 }
 
-.nt-zoom-popover {
+/* Centre de mise en page (contenu du popover ZoomControls) */
+.zoom-panel {
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zoom-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.zoom-value {
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pn-text);
+}
+
+.zoom-actions-row,
+.zoom-format-row {
+  display: flex;
+  gap: 8px;
+}
+
+.zoom-actions-row .btn,
+.zoom-format-row .btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
 }
 
 /* === Bascule mobile / tactile ============================== */
@@ -394,8 +427,7 @@
   .note-tools .tool-button svg { width: 18px; height: 18px; }
   .nt-tools-divider { height: 32px; }
 
-  .nt-zoom-inline      { display: none; }
-  .nt-chip-zoom-mobile { display: inline-flex; }
+  .nt-chip-fit-large { display: none; }
 
   .note-tools {
     left: 8px;

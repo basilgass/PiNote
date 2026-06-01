@@ -59,6 +59,32 @@ export function useCanvasTransform<T extends HTMLElement>(
         zoomAt(el.offsetWidth / 2, el.offsetHeight / 2, 1 - ZOOM_STEP)
     }
 
+    /** Zoom absolu vers une échelle cible, centré sur le canvas. */
+    function zoomTo(scale: number) {
+        const el = targetRef.value
+        if (!el || transform.scale === 0) return
+        zoomAt(el.offsetWidth / 2, el.offsetHeight / 2, scale / transform.scale)
+    }
+
+    /** Recadre la vue sur un rectangle monde (avec padding), centré. */
+    function fitBounds(bounds: Bounds) {
+        const el = targetRef.value
+        if (!el) return
+        const padding = 24
+        const contentW = (bounds.maxX - bounds.minX) || 1
+        const contentH = (bounds.maxY - bounds.minY) || 1
+        transform.scale = clamp(
+            Math.min(
+                (el.offsetWidth - padding * 2) / contentW,
+                (el.offsetHeight - padding * 2) / contentH
+            ),
+            MIN_SCALE, MAX_SCALE
+        )
+        transform.x = (el.offsetWidth - contentW * transform.scale) / 2 - bounds.minX * transform.scale
+        transform.y = (el.offsetHeight - contentH * transform.scale) / 2 - bounds.minY * transform.scale
+        notify()
+    }
+
     function resetView() {
         transform.x = 0
         transform.y = 0
@@ -83,19 +109,7 @@ export function useCanvasTransform<T extends HTMLElement>(
 
         if (!isFinite(minX)) return
 
-        const padding = 24
-        const contentW = maxX - minX || 1
-        const contentH = maxY - minY || 1
-        transform.scale = clamp(
-            Math.min(
-                (el.offsetWidth - padding * 2) / contentW,
-                (el.offsetHeight - padding * 2) / contentH
-            ),
-            MIN_SCALE, MAX_SCALE
-        )
-        transform.x = (el.offsetWidth - contentW * transform.scale) / 2 - minX * transform.scale
-        transform.y = (el.offsetHeight - contentH * transform.scale) / 2 - minY * transform.scale
-        notify()
+        fitBounds({minX, minY, maxX, maxY})
     }
 
     // ---- Souris ----
@@ -206,5 +220,5 @@ export function useCanvasTransform<T extends HTMLElement>(
         el.removeEventListener('wheel', onWheel)
     })
 
-    return {transform, cssTransform, zoomIn, zoomOut, resetView, zoomAt, fitView}
+    return {transform, cssTransform, zoomIn, zoomOut, zoomTo, resetView, zoomAt, fitView, fitBounds}
 }

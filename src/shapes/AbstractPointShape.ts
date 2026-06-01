@@ -38,6 +38,15 @@ export abstract class AbstractPointShape extends AbstractShape implements PointB
         this._isPreview = false
     }
 
+    scale(factor: number, pivot: Point): void {
+        for (const p of this._points) {
+            p.x = pivot.x + (p.x - pivot.x) * factor
+            p.y = pivot.y + (p.y - pivot.y) * factor
+        }
+        this.width *= factor
+        this._syncFromPoints()
+    }
+
     isEmpty(): boolean { return this._points.length < this.minPoints }
 
     /** Met à jour les champs géométriques internes à partir de this._points. */
