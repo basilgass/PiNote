@@ -32261,6 +32261,32 @@ var Fk = class e {
 		let i = e.HIT.SELECTION_PAD_PX / this._viewTransform.scale;
 		return t >= r.minX - i && t <= r.maxX + i && n >= r.minY - i && n <= r.maxY + i;
 	}
+	deleteSelection() {
+		if (this._selection.size === 0) return;
+		let e = this._shapes.slice();
+		this._shapes = this._shapes.filter((e) => !this._selection.has(e.id)), this._selection.clear(), this._history.push({
+			type: "bulk",
+			before: e,
+			after: this._shapes.slice()
+		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave();
+	}
+	duplicateSelection() {
+		if (this._selection.size === 0) return;
+		let e = this._shapes.slice(), t = [];
+		for (let e of this._selection) {
+			let n = this._shapes.find((t) => t.id === e);
+			if (!n) continue;
+			let r = JSON.parse(JSON.stringify(n.toJSON()));
+			delete r.options.id, r.options.hidden = !1;
+			let i = Ck.fromJSON(r);
+			i && (i.translate(15, 15), t.push(i));
+		}
+		t.length !== 0 && (this._shapes.push(...t), this._selection = new Set(t.map((e) => e.id)), this._history.push({
+			type: "bulk",
+			before: e,
+			after: this._shapes.slice()
+		}), this._redoStack = [], this._markGeometryDirty(), this.draw(), this._safeSave());
+	}
 	selectInRect(e, t) {
 		let n = wk(this._shapes, e);
 		if (t) for (let e of n) this._selection.add(e);
@@ -36440,6 +36466,10 @@ var nF = {
 		viewBox: "0 0 448 512",
 		content: "<path d=\"M166.2-16c-13.3 0-25.3 8.3-30 20.8L120 48 24 48C10.7 48 0 58.7 0 72S10.7 96 24 96l400 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-96 0-16.2-43.2C307.1-7.7 295.2-16 281.8-16L166.2-16zM32 144l0 304c0 35.3 28.7 64 64 64l256 0c35.3 0 64-28.7 64-64l0-304-48 0 0 304c0 8.8-7.2 16-16 16L96 464c-8.8 0-16-7.2-16-16l0-304-48 0zm160 72c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 176c0 13.3 10.7 24 24 24s24-10.7 24-24l0-176zm112 0c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 176c0 13.3 10.7 24 24 24s24-10.7 24-24l0-176z\"/>"
 	},
+	clone: {
+		viewBox: "0 0 512 512",
+		content: "<path d=\"M64 464l224 0c8.8 0 16-7.2 16-16l0-64 48 0 0 64c0 35.3-28.7 64-64 64L64 512c-35.3 0-64-28.7-64-64L0 224c0-35.3 28.7-64 64-64l64 0 0 48-64 0c-8.8 0-16 7.2-16 16l0 224c0 8.8 7.2 16 16 16zM224 304l224 0c8.8 0 16-7.2 16-16l0-224c0-8.8-7.2-16-16-16L224 48c-8.8 0-16 7.2-16 16l0 224c0 8.8 7.2 16 16 16zm-64-16l0-224c0-35.3 28.7-64 64-64L448 0c35.3 0 64 28.7 64 64l0 224c0 35.3-28.7 64-64 64l-224 0c-35.3 0-64-28.7-64-64z\"/>"
+	},
 	circle: {
 		viewBox: "0 0 512 512",
 		content: "<path d=\"M464 256a208 208 0 1 0 -416 0 208 208 0 1 0 416 0zM0 256a256 256 0 1 1 512 0 256 256 0 1 1 -512 0z\"/>"
@@ -36816,21 +36846,21 @@ function FF() {
 	return localStorage.setItem(PF, String(e)), e;
 }
 var IF = tF("note", () => {
-	let e = ee(null), t = j(null), n = j(1);
-	function r(e) {
+	let e = ee(null), t = j(null), n = j(1), r = j(0), i = j(0);
+	function a(e) {
 		t.value = e;
 	}
-	let i = Pe(), a = i.defaults.colors.tool, o = A({
+	let o = Pe(), s = o.defaults.colors.tool, c = A({
 		layer: "MAIN",
-		tool: i.defaults.tool,
-		width: i.defaults.width,
-		color: a,
-		bezier: i.defaults.bezier,
+		tool: o.defaults.tool,
+		width: o.defaults.width,
+		color: s,
+		bezier: o.defaults.bezier,
 		toolModes: {}
-	}), s = A({
+	}), l = A({
 		pen: {
-			color: a,
-			width: i.defaults.width
+			color: s,
+			width: o.defaults.width
 		},
 		highlighter: {
 			color: "#eab308",
@@ -36849,104 +36879,113 @@ var IF = tF("note", () => {
 			width: 0
 		},
 		line: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		segment: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		vector: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		circle: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		rectangle: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		polygon: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		arc: {
-			color: a,
+			color: s,
 			width: 2
 		},
 		text: {
-			color: a,
+			color: s,
 			width: 24
 		},
 		graph: {
 			color: "#333333",
 			width: 2
 		}
-	}), c = j(0), l = j("dynamic"), u = j(i.defaults.colors.global);
-	function d(e) {
-		if (e === o.tool) {
+	}), u = j(0), d = j("dynamic"), f = j(o.defaults.colors.global);
+	function p(e) {
+		if (e === c.tool) {
 			let t = Ck.getModes(e);
 			if (t.length > 1) {
-				let n = o.toolModes[e] ?? t[0].id, r = t.findIndex((e) => e.id === n);
-				o.toolModes = {
-					...o.toolModes,
+				let n = c.toolModes[e] ?? t[0].id, r = t.findIndex((e) => e.id === n);
+				c.toolModes = {
+					...c.toolModes,
 					[e]: t[(r + 1) % t.length].id
-				}, c.value++;
+				}, u.value++;
 				return;
 			}
 		}
-		l.value === "dynamic" && (s[o.tool].color = o.color), s[o.tool].width = o.width, o.tool = e, o.color = l.value === "global" ? u.value : s[e].color, o.width = s[e].width, c.value++;
-	}
-	function f(e) {
-		o.width = e, s[o.tool].width = e;
-	}
-	function p(e) {
-		o.color = e, o.tool !== "eraser" && (l.value === "global" ? u.value = e : s[o.tool].color = e);
+		d.value === "dynamic" && (l[c.tool].color = c.color), l[c.tool].width = c.width, c.tool = e, c.color = d.value === "global" ? f.value : l[e].color, c.width = l[e].width, u.value++;
 	}
 	function m(e) {
-		l.value = e, o.tool !== "eraser" && (o.color = e === "global" ? u.value : s[o.tool].color);
+		c.width = e, l[c.tool].width = e;
 	}
-	let h = j([]), g = j(null), _ = j([]), v = j(!1), y = j(!1), b = j([]);
-	function x() {
-		h.value = e.value?.shapes.slice() ?? [], v.value = e.value?.canUndo ?? !1, y.value = e.value?.canRedo ?? !1;
+	function h(e) {
+		c.color = e, c.tool !== "eraser" && (d.value === "global" ? f.value = e : l[c.tool].color = e);
 	}
-	function S() {
-		e.value?.undo(), x();
+	function g(e) {
+		d.value = e, c.tool !== "eraser" && (c.color = e === "global" ? f.value : l[c.tool].color);
 	}
-	function C() {
-		e.value?.redo(), x();
+	let _ = j([]), v = j(null), y = j([]), b = j(null), x = j(!1), S = j(!1), C = j(!1), w = j([]);
+	function T() {
+		_.value = e.value?.shapes.slice() ?? [], S.value = e.value?.canUndo ?? !1, C.value = e.value?.canRedo ?? !1;
 	}
-	function w(t) {
-		e.value?.destroyById(t), D(), x();
-	}
-	function T(t) {
-		e.value?.toggleVisibility(t), x();
-	}
-	function E(t) {
-		t ? e.value?.highlightShape(t) : e.value?.clearHighlight(), D();
+	function E() {
+		e.value?.undo(), T();
 	}
 	function D() {
-		let t = e.value?.selectedIds ?? [];
-		_.value = t, g.value = t.length === 1 ? t[0] : null;
+		e.value?.redo(), T();
 	}
-	function O() {
-		e.value?.clearSelection(), D();
+	function O(t) {
+		e.value?.destroyById(t), P(), T();
 	}
 	function k(t) {
-		e.value?.toggleSelection(t), D();
+		e.value?.toggleVisibility(t), T();
 	}
 	function M(t) {
-		e.value?.selectMany(t), D();
+		t ? e.value?.highlightShape(t) : e.value?.clearHighlight(), P();
 	}
-	function N(t, n) {
-		e.value?.updateShapeProps(t, n), x();
+	function N() {
+		b.value = e.value?.getSelectionBounds() ?? null;
 	}
-	function P(t) {
+	function P() {
+		let t = e.value?.selectedIds ?? [];
+		y.value = t, v.value = t.length === 1 ? t[0] : null, N();
+	}
+	function F() {
+		e.value?.clearSelection(), P();
+	}
+	function I(t) {
+		e.value?.toggleSelection(t), P();
+	}
+	function te(t) {
+		e.value?.selectMany(t), P();
+	}
+	function L() {
+		e.value?.deleteSelection(), P(), T();
+	}
+	function ne() {
+		e.value?.duplicateSelection(), P(), T();
+	}
+	function R(t, n) {
+		e.value?.updateShapeProps(t, n), T();
+	}
+	function re(t) {
 		e.value && e.value.setLayerVisibility(t, !e.value.getLayer(t).visible);
 	}
-	let F = j({
+	let ie = j({
 		mode: "none",
 		grid: {
 			size: 80,
@@ -36964,30 +37003,30 @@ var IF = tF("note", () => {
 			lineWidth: 1,
 			orientation: "pointy"
 		}
-	}), I = j(""), te = A({
-		enabled: i.defaults.snapEnabled,
-		size: i.defaults.snapSize
-	}), L = j("none");
-	function ne(n) {
-		let r = L.value === n ? "none" : n;
-		L.value = r, e.value?.setPageFormat(r), r !== "none" && t.value?.fitPage();
+	}), z = j(""), ae = A({
+		enabled: o.defaults.snapEnabled,
+		size: o.defaults.snapSize
+	}), oe = j("none");
+	function se(n) {
+		let r = oe.value === n ? "none" : n;
+		oe.value = r, e.value?.setPageFormat(r), r !== "none" && t.value?.fitPage();
 	}
-	function R(t) {
-		F.value = t, e.value?.setBackground(t), t.mode === "grid" && t.grid?.size && (te.size = t.grid.size);
+	function ce(t) {
+		ie.value = t, e.value?.setBackground(t), t.mode === "grid" && t.grid?.size && (ae.size = t.grid.size);
 	}
-	function re(t) {
-		I.value = t, e.value && (e.value.title = t);
+	function B(t) {
+		z.value = t, e.value && (e.value.title = t);
 	}
-	function ie(t) {
-		let n = t.size !== te.size;
-		te.enabled = t.enabled, te.size = t.size, e.value && (e.value.snapGridEnabled = t.enabled, e.value.snapGridSize = t.size, n && e.value.showGridPreview());
+	function le(t) {
+		let n = t.size !== ae.size;
+		ae.enabled = t.enabled, ae.size = t.size, e.value && (e.value.snapGridEnabled = t.enabled, e.value.snapGridSize = t.size, n && e.value.showGridPreview());
 	}
-	function z() {
-		e.value?.resetAll(), g.value = null, _.value = [], x();
+	function ue() {
+		e.value?.resetAll(), v.value = null, y.value = [], T();
 	}
-	async function ae() {
+	async function de() {
 		if (!e.value) return;
-		let t = e.value.toJSONData(), n = new Blob([JSON.stringify(t, null, 2)], { type: "application/json" }), r = (I.value || "dessin") + ".pinote.json";
+		let t = e.value.toJSONData(), n = new Blob([JSON.stringify(t, null, 2)], { type: "application/json" }), r = (z.value || "dessin") + ".pinote.json";
 		if ("showSaveFilePicker" in window) try {
 			let e = await (await window.showSaveFilePicker({
 				suggestedName: r,
@@ -37004,7 +37043,7 @@ var IF = tF("note", () => {
 		let i = URL.createObjectURL(n), a = document.createElement("a");
 		a.href = i, a.download = r, a.click(), URL.revokeObjectURL(i);
 	}
-	async function oe(t) {
+	async function fe(t) {
 		if (!e.value) return;
 		let n = await t.text(), r;
 		try {
@@ -37013,34 +37052,34 @@ var IF = tF("note", () => {
 			console.warn("[PiNote] importJSON: fichier JSON invalide");
 			return;
 		}
-		e.value.loadFromJSONData(r), F.value = e.value.backgroundState, I.value = e.value.title, te.enabled = e.value.snapGridEnabled, te.size = e.value.snapGridSize, x();
+		e.value.loadFromJSONData(r), ie.value = e.value.backgroundState, z.value = e.value.title, ae.enabled = e.value.snapGridEnabled, ae.size = e.value.snapGridSize, T();
 	}
-	function se(t) {
+	function pe(t) {
 		if (!e.value) return;
 		let n = t === "screen" ? e.value.exportPNG() : e.value.exportA4(t === "a4-portrait" ? "portrait" : t === "a4-landscape" ? "landscape" : "auto");
 		if (!n) return;
 		let r = t === "screen" ? "" : `-${t}`, i = document.createElement("a");
-		i.href = n, i.download = (I.value || "dessin") + r + ".png", i.click();
+		i.href = n, i.download = (z.value || "dessin") + r + ".png", i.click();
 	}
-	let ce = j("default"), B = j([]), le = j([]);
-	function ue() {
-		localStorage.setItem(MF, JSON.stringify(B.value));
+	let me = j("default"), he = j([]), ge = j([]);
+	function _e() {
+		localStorage.setItem(MF, JSON.stringify(he.value));
 	}
-	function de(e) {
-		let t = B.value.find((t) => t.id === e);
-		t && (t.updatedAt = (/* @__PURE__ */ new Date()).toISOString(), ue());
+	function ve(e) {
+		let t = he.value.find((t) => t.id === e);
+		t && (t.updatedAt = (/* @__PURE__ */ new Date()).toISOString(), _e());
 	}
-	function fe() {
+	function ye() {
 		let e = Pe().storageRetentionDays * 24 * 60 * 60 * 1e3, t = Date.now();
-		le.value = B.value.filter((n) => t - new Date(n.updatedAt).getTime() > e);
+		ge.value = he.value.filter((n) => t - new Date(n.updatedAt).getTime() > e);
 	}
-	function pe() {
-		e.value && (F.value = e.value.backgroundState, L.value = e.value.pageFormat, I.value = e.value.title, g.value = null, _.value = [], e.value.clearHighlight(), x());
+	function be() {
+		e.value && (ie.value = e.value.backgroundState, oe.value = e.value.pageFormat, z.value = e.value.title, v.value = null, y.value = [], e.value.clearHighlight(), T());
 	}
-	function me(t) {
-		ce.value = t, localStorage.setItem(NF, t), e.value && (e.value.resetState(), e.value.setPageId(t), e.value.loadLocal(), e.value.onSave = () => de(ce.value), pe(), jF().renderPageForCurrentPage());
+	function xe(t) {
+		me.value = t, localStorage.setItem(NF, t), e.value && (e.value.resetState(), e.value.setPageId(t), e.value.loadLocal(), e.value.onSave = () => ve(me.value), be(), jF().renderPageForCurrentPage());
 	}
-	function he() {
+	function Se() {
 		let t = [];
 		try {
 			let e = localStorage.getItem(MF);
@@ -37054,30 +37093,30 @@ var IF = tF("note", () => {
 				updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 			}], localStorage.setItem(MF, JSON.stringify(t));
 		} else localStorage.getItem(PF) || localStorage.setItem(PF, String(t.length));
-		B.value = t;
+		he.value = t;
 		let n = localStorage.getItem(NF), r = n && t.some((e) => e.id === n) ? n : t[0].id;
-		e.value && (e.value.resetState(), e.value.setPageId(r), e.value.loadLocal(), e.value.onSave = () => de(ce.value)), ce.value = r, localStorage.setItem(NF, r), pe(), fe(), jF().renderPageForCurrentPage();
+		e.value && (e.value.resetState(), e.value.setPageId(r), e.value.loadLocal(), e.value.onSave = () => ve(me.value)), me.value = r, localStorage.setItem(NF, r), be(), ye(), jF().renderPageForCurrentPage();
 	}
-	function ge(e) {
+	function Ce(e) {
 		let t = Pe().maxPages;
-		if (t > 0 && B.value.length >= t) return;
+		if (t > 0 && he.value.length >= t) return;
 		let n = "page-" + Date.now(), r = {
 			id: n,
 			name: e ?? `Page ${FF()}`,
 			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 		};
-		B.value = [...B.value, r], ue(), me(n);
+		he.value = [...he.value, r], _e(), xe(n);
 	}
-	function _e(e) {
-		e !== ce.value && (de(ce.value), me(e));
+	function we(e) {
+		e !== me.value && (ve(me.value), xe(e));
 	}
-	function ve(e, t, n) {
-		let r = B.value.find((t) => t.id === e);
-		r && (r.pdfId = t, r.pdfPageIndex = n, ue());
+	function Te(e, t, n) {
+		let r = he.value.find((t) => t.id === e);
+		r && (r.pdfId = t, r.pdfPageIndex = n, _e());
 	}
-	function ye(e, t, n) {
+	function Ee(e, t, n) {
 		let r = Pe().maxPages, i = Date.now(), a = [];
-		for (let o = 0; o < t && !(r > 0 && B.value.length + a.length >= r); o++) {
+		for (let o = 0; o < t && !(r > 0 && he.value.length + a.length >= r); o++) {
 			let t = {
 				id: `page-${i}-${o}`,
 				name: `${n} ${o + 1}`,
@@ -37087,33 +37126,33 @@ var IF = tF("note", () => {
 			};
 			a.push(t);
 		}
-		return a.length === 0 ? ce.value : (B.value = [...B.value, ...a], ue(), me(a[0].id), a[0].id);
+		return a.length === 0 ? me.value : (he.value = [...he.value, ...a], _e(), xe(a[0].id), a[0].id);
 	}
-	function be(e) {
-		e && (B.value.some((t) => t.pdfId === e) || (pF(e), DF(e), AF(e)));
+	function De(e) {
+		e && (he.value.some((t) => t.pdfId === e) || (pF(e), DF(e), AF(e)));
 	}
-	function xe(e) {
-		if (B.value.length <= 1) return;
-		let t = B.value.find((t) => t.id === e);
-		localStorage.removeItem("pi_note_draft_" + e), B.value = B.value.filter((t) => t.id !== e), le.value = le.value.filter((t) => t.id !== e), ue(), be(t?.pdfId), e === ce.value && me(B.value[0].id);
+	function Oe(e) {
+		if (he.value.length <= 1) return;
+		let t = he.value.find((t) => t.id === e);
+		localStorage.removeItem("pi_note_draft_" + e), he.value = he.value.filter((t) => t.id !== e), ge.value = ge.value.filter((t) => t.id !== e), _e(), De(t?.pdfId), e === me.value && xe(he.value[0].id);
 	}
-	function Se(e, t) {
-		let n = B.value.find((t) => t.id === e);
-		n && (n.name = t, ue());
+	function ke(e, t) {
+		let n = he.value.find((t) => t.id === e);
+		n && (n.name = t, _e());
 	}
-	function Ce() {
-		le.value = [];
+	function Ae() {
+		ge.value = [];
 	}
-	function we() {
-		let t = new Set(B.value.map((e) => e.pdfId).filter(Boolean));
+	function je() {
+		let t = new Set(he.value.map((e) => e.pdfId).filter(Boolean));
 		for (let e of t) pF(e), DF(e);
 		AF();
-		for (let e of B.value) localStorage.removeItem("pi_note_draft_" + e.id);
-		localStorage.removeItem(MF), localStorage.removeItem(NF), localStorage.setItem(PF, "1"), B.value = [{
+		for (let e of he.value) localStorage.removeItem("pi_note_draft_" + e.id);
+		localStorage.removeItem(MF), localStorage.removeItem(NF), localStorage.setItem(PF, "1"), he.value = [{
 			id: "default",
 			name: "Page 1",
 			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-		}], le.value = [], localStorage.setItem(MF, JSON.stringify(B.value)), ce.value = "default", localStorage.setItem(NF, "default"), e.value && (e.value.resetState(), e.value.setPageId("default"), e.value.onSave = () => de(ce.value), e.value.saveLocal()), g.value = null, _.value = [], I.value = "", F.value = {
+		}], ge.value = [], localStorage.setItem(MF, JSON.stringify(he.value)), me.value = "default", localStorage.setItem(NF, "default"), e.value && (e.value.resetState(), e.value.setPageId("default"), e.value.onSave = () => ve(me.value), e.value.saveLocal()), v.value = null, y.value = [], z.value = "", ie.value = {
 			mode: "none",
 			grid: {
 				size: 80,
@@ -37131,117 +37170,124 @@ var IF = tF("note", () => {
 				lineWidth: 1,
 				orientation: "pointy"
 			}
-		}, x();
+		}, T();
 	}
-	let Te = j(Pe().backendUrl), Ee = j("idle"), De = null;
-	async function Oe() {
-		if (!(!e.value || !Te.value)) {
-			Ee.value = "syncing";
+	let Me = j(Pe().backendUrl), Ne = j("idle"), Fe = null;
+	async function Ie() {
+		if (!(!e.value || !Me.value)) {
+			Ne.value = "syncing";
 			try {
-				await e.value.syncRemote(Te.value), Ee.value = "ok";
+				await e.value.syncRemote(Me.value), Ne.value = "ok";
 			} catch {
-				Ee.value = "error";
+				Ne.value = "error";
 			}
-			De && clearTimeout(De), De = setTimeout(() => {
-				Ee.value = "idle";
+			Fe && clearTimeout(Fe), Fe = setTimeout(() => {
+				Ne.value = "idle";
 			}, 3e3);
 		}
 	}
-	let ke = j(!0), Ae = "pi_note_palm_detection_enabled", je = new oF(i.pointerThresholds), Me = ee(je.snapshot());
-	je.subscribe((e) => {
-		Me.value = e;
+	let Le = j(!0), Re = "pi_note_palm_detection_enabled", ze = new oF(o.pointerThresholds), Be = ee(ze.snapshot());
+	ze.subscribe((e) => {
+		Be.value = e;
 	});
-	let Ne = j((localStorage.getItem(Ae) ?? "true") === "true");
-	function Fe(e) {
-		Ne.value = e, localStorage.setItem(Ae, String(e));
+	let Ve = j((localStorage.getItem(Re) ?? "true") === "true");
+	function He(e) {
+		Ve.value = e, localStorage.setItem(Re, String(e));
 	}
-	function Ie() {
+	function Ue() {
 		t.value?.zoomIn();
 	}
-	function Le() {
+	function We() {
 		t.value?.zoomOut();
 	}
-	function Re() {
+	function Ge() {
 		t.value?.resetView();
 	}
-	function ze() {
+	function Ke() {
 		t.value?.fitView();
 	}
-	function Be(e) {
+	function qe(e) {
 		t.value?.zoomTo(e);
 	}
-	function Ve() {
-		Math.abs(n.value - 1) < .01 ? ze() : Re();
+	function Je() {
+		Math.abs(n.value - 1) < .01 ? Ke() : Ge();
 	}
 	return {
 		engine: e,
-		registerZoom: r,
-		tool: o,
-		toolMemory: s,
-		toolSelectCount: c,
-		selectTool: d,
-		setToolWidth: f,
-		setToolColor: p,
-		primaryColor: u,
-		activeColorSlot: l,
-		setActiveColorSlot: m,
-		shapes: h,
-		selectedShapeId: g,
-		selectedIds: _,
-		canUndo: v,
-		canRedo: y,
-		layers: b,
-		syncFromEngine: x,
-		syncSelectionFromEngine: D,
-		undo: S,
-		redo: C,
-		destroyShape: w,
-		toggleShapeVisibility: T,
-		highlightShape: E,
-		updateShapeProps: N,
-		clearSelection: O,
-		toggleInSelection: k,
-		selectMany: M,
-		toggleLayerVisibility: P,
-		backgroundState: F,
-		title: I,
-		snapGrid: te,
-		pageFormat: L,
-		setPageFormat: ne,
-		setBackground: R,
-		setTitle: re,
-		setSnapGrid: ie,
-		clearAll: z,
-		exportPNG: se,
-		exportJSON: ae,
-		importJSON: oe,
-		currentPageId: ce,
-		pages: B,
-		expiredPages: le,
-		initSession: he,
-		createPage: ge,
-		switchPage: _e,
-		deletePage: xe,
-		renamePage: Se,
-		dismissExpiredPages: Ce,
-		newDocument: we,
-		setPdfReference: ve,
-		appendPdfPages: ye,
-		remoteUrl: Te,
-		syncStatus: Ee,
-		syncRemote: Oe,
-		sidebarOpen: ke,
-		zoomIn: Ie,
-		zoomOut: Le,
-		resetView: Re,
-		fitView: ze,
+		registerZoom: a,
+		tool: c,
+		toolMemory: l,
+		toolSelectCount: u,
+		selectTool: p,
+		setToolWidth: m,
+		setToolColor: h,
+		primaryColor: f,
+		activeColorSlot: d,
+		setActiveColorSlot: g,
+		shapes: _,
+		selectedShapeId: v,
+		selectedIds: y,
+		canUndo: S,
+		canRedo: C,
+		layers: w,
+		syncFromEngine: T,
+		syncSelectionFromEngine: P,
+		undo: E,
+		redo: D,
+		destroyShape: O,
+		toggleShapeVisibility: k,
+		highlightShape: M,
+		updateShapeProps: R,
+		clearSelection: F,
+		toggleInSelection: I,
+		selectMany: te,
+		selectionBounds: b,
+		selectionInteracting: x,
+		refreshSelectionBounds: N,
+		deleteSelection: L,
+		duplicateSelection: ne,
+		toggleLayerVisibility: re,
+		backgroundState: ie,
+		title: z,
+		snapGrid: ae,
+		pageFormat: oe,
+		setPageFormat: se,
+		setBackground: ce,
+		setTitle: B,
+		setSnapGrid: le,
+		clearAll: ue,
+		exportPNG: pe,
+		exportJSON: de,
+		importJSON: fe,
+		currentPageId: me,
+		pages: he,
+		expiredPages: ge,
+		initSession: Se,
+		createPage: Ce,
+		switchPage: we,
+		deletePage: Oe,
+		renamePage: ke,
+		dismissExpiredPages: Ae,
+		newDocument: je,
+		setPdfReference: Te,
+		appendPdfPages: Ee,
+		remoteUrl: Me,
+		syncStatus: Ne,
+		syncRemote: Ie,
+		sidebarOpen: Le,
+		zoomIn: Ue,
+		zoomOut: We,
+		resetView: Ge,
+		fitView: Ke,
 		viewScale: n,
-		setZoom: Be,
-		toggleFitReset: Ve,
-		pointerClassifier: je,
-		pointerSnapshot: Me,
-		palmDetectionEnabled: Ne,
-		setPalmDetectionEnabled: Fe
+		viewX: r,
+		viewY: i,
+		setZoom: qe,
+		toggleFitReset: Je,
+		pointerClassifier: ze,
+		pointerSnapshot: Be,
+		palmDetectionEnabled: Ve,
+		setPalmDetectionEnabled: He
 	};
 }), LF = { class: "tool-selector" }, RF = ["onClick"], zF = { class: "icon-wrapper" }, BF = /* @__PURE__ */ d({
 	__name: "ToolSelector",
@@ -38841,7 +38887,33 @@ var UI = /* @__PURE__ */ d({
 			m.value ? (k(), s("span", XR, I(h.value), 1)) : o("", !0)
 		]));
 	}
-}), QR = { class: "pn-wd-body" }, $R = { class: "pn-wd-footer" }, ez = { class: "pn-wd-hint" }, tz = { class: "pn-wd-footer-actions" }, nz = /* @__PURE__ */ d({
+}), QR = /* @__PURE__ */ d({
+	__name: "SelectionToolbar",
+	setup(e) {
+		let t = IF(), n = i(() => t.selectionBounds !== null && !t.selectionInteracting), r = i(() => {
+			let e = t.selectionBounds;
+			if (!e) return {};
+			let n = (e.minX + e.maxX) / 2 * t.viewScale + t.viewX, r = e.minY * t.viewScale + t.viewY;
+			return {
+				left: `${n}px`,
+				top: `${r}px`
+			};
+		});
+		return (e, i) => n.value ? (k(), s("div", {
+			key: 0,
+			class: "selection-toolbar",
+			style: w(r.value)
+		}, [c("button", {
+			class: "btn",
+			title: "Dupliquer la sélection",
+			onClick: i[0] ||= (e) => R(t).duplicateSelection()
+		}, [u(iF, { icon: "clone" })]), c("button", {
+			class: "btn",
+			title: "Supprimer la sélection",
+			onClick: i[1] ||= (e) => R(t).deleteSelection()
+		}, [u(iF, { icon: "trash-can" })])], 4)) : o("", !0);
+	}
+}), $R = { class: "pn-wd-body" }, ez = { class: "pn-wd-footer" }, tz = { class: "pn-wd-hint" }, nz = { class: "pn-wd-footer-actions" }, rz = /* @__PURE__ */ d({
 	__name: "WidgetDialog",
 	props: {
 		open: { type: Boolean },
@@ -38870,7 +38942,7 @@ var UI = /* @__PURE__ */ d({
 		}, [c("div", {
 			class: "pn-wd-container",
 			onClick: r[2] ||= le(() => {}, ["stop"])
-		}, [c("div", QR, [N(t.$slots, "default")]), c("div", $R, [c("span", ez, I(e.hint ?? "Ctrl+Entrée pour valider · Échap pour annuler"), 1), c("div", tz, [c("button", {
+		}, [c("div", $R, [N(t.$slots, "default")]), c("div", ez, [c("span", tz, I(e.hint ?? "Ctrl+Entrée pour valider · Échap pour annuler"), 1), c("div", nz, [c("button", {
 			class: "btn btn-ghost",
 			type: "button",
 			onClick: r[0] ||= (e) => i("cancel")
@@ -38880,7 +38952,7 @@ var UI = /* @__PURE__ */ d({
 			onClick: r[1] ||= (e) => i("confirm")
 		}, " Valider ")])])])], 544)]));
 	}
-}), rz = ["title"], iz = { class: "pn-ted-input" }, az = ["innerHTML"], oz = /* @__PURE__ */ d({
+}), iz = ["title"], az = { class: "pn-ted-input" }, oz = ["innerHTML"], sz = /* @__PURE__ */ d({
 	__name: "TextEditDialog",
 	props: {
 		open: { type: Boolean },
@@ -38924,7 +38996,7 @@ var UI = /* @__PURE__ */ d({
 		function C(e) {
 			e.key === "Escape" && (e.preventDefault(), i("cancel")), e.key === "Enter" && (e.ctrlKey || e.metaKey) && (e.preventDefault(), b());
 		}
-		return (e, n) => (k(), a(nz, {
+		return (e, n) => (k(), a(rz, {
 			open: t.open,
 			onConfirm: b,
 			onCancel: x
@@ -38935,8 +39007,8 @@ var UI = /* @__PURE__ */ d({
 					type: "button",
 					title: p.value === "html" ? "Passer en aperçu canvas" : "Passer en aperçu HTML",
 					onClick: y
-				}, [u(iF, { icon: p.value === "html" ? "eye" : "eye-slash" }, null, 8, ["icon"]), c("span", null, I(p.value === "html" ? "Canvas" : "HTML"), 1)], 8, rz),
-				c("div", iz, [B(c("textarea", {
+				}, [u(iF, { icon: p.value === "html" ? "eye" : "eye-slash" }, null, 8, ["icon"]), c("span", null, I(p.value === "html" ? "Canvas" : "HTML"), 1)], 8, iz),
+				c("div", az, [B(c("textarea", {
 					ref_key: "textareaEl",
 					ref: o,
 					"onUpdate:modelValue": n[0] ||= (e) => d.value = e,
@@ -38957,7 +39029,7 @@ var UI = /* @__PURE__ */ d({
 						fontSize: t.fontSize + "px"
 					}),
 					innerHTML: f.value || "\xA0"
-				}, null, 12, az)) : (k(), s("canvas", {
+				}, null, 12, oz)) : (k(), s("canvas", {
 					key: 1,
 					ref_key: "canvasEl",
 					ref: l,
@@ -38967,14 +39039,14 @@ var UI = /* @__PURE__ */ d({
 			_: 1
 		}, 8, ["open"]));
 	}
-}), sz = { class: "pn-gp-panel" }, cz = { class: "pn-gp-section" }, lz = { class: "pn-gp-row" }, uz = ["value"], dz = ["value"], fz = { class: "pn-gp-section" }, pz = { class: "pn-gp-checkbox-row" }, mz = ["checked"], hz = ["disabled", "value"], gz = ["disabled", "value"], _z = { class: "pn-gp-section" }, vz = { class: "pn-gp-checkbox-row" }, yz = ["checked"], bz = { class: "pn-gp-label-mode" }, xz = [
+}), cz = { class: "pn-gp-panel" }, lz = { class: "pn-gp-section" }, uz = { class: "pn-gp-row" }, dz = ["value"], fz = ["value"], pz = { class: "pn-gp-section" }, mz = { class: "pn-gp-checkbox-row" }, hz = ["checked"], gz = ["disabled", "value"], _z = ["disabled", "value"], vz = { class: "pn-gp-section" }, yz = { class: "pn-gp-checkbox-row" }, bz = ["checked"], xz = { class: "pn-gp-label-mode" }, Sz = [
 	"value",
 	"checked",
 	"onChange"
-], Sz = { class: "pn-gp-section pn-gp-functions" }, Cz = { class: "pn-gp-functions-header" }, wz = ["value", "onInput"], Tz = ["value", "onInput"], Ez = ["onClick"], Dz = {
+], Cz = { class: "pn-gp-section pn-gp-functions" }, wz = { class: "pn-gp-functions-header" }, Tz = ["value", "onInput"], Ez = ["value", "onInput"], Dz = ["onClick"], Oz = {
 	key: 0,
 	class: "pn-gp-empty"
-}, Oz = /* @__PURE__ */ d({
+}, kz = /* @__PURE__ */ d({
 	__name: "GraphPanel",
 	props: { modelValue: {} },
 	emits: ["update:modelValue"],
@@ -39008,30 +39080,30 @@ var UI = /* @__PURE__ */ d({
 		function p(e) {
 			a({ functions: r.modelValue.functions.filter((t, n) => n !== e) });
 		}
-		return (n, r) => (k(), s("div", sz, [
-			c("section", cz, [r[8] ||= c("h3", { class: "pn-gp-title" }, " Axe X ", -1), c("div", lz, [
+		return (n, r) => (k(), s("div", cz, [
+			c("section", lz, [r[8] ||= c("h3", { class: "pn-gp-title" }, " Axe X ", -1), c("div", uz, [
 				r[6] ||= c("label", { class: "pn-gp-label" }, "Min", -1),
 				c("input", {
 					type: "number",
 					class: "pn-gp-input",
 					value: e.modelValue.xMin,
 					onChange: r[0] ||= (e) => a({ xMin: +e.target.value })
-				}, null, 40, uz),
+				}, null, 40, dz),
 				r[7] ||= c("label", { class: "pn-gp-label" }, "Max", -1),
 				c("input", {
 					type: "number",
 					class: "pn-gp-input",
 					value: e.modelValue.xMax,
 					onChange: r[1] ||= (e) => a({ xMax: +e.target.value })
-				}, null, 40, dz)
+				}, null, 40, fz)
 			])]),
-			c("section", fz, [
+			c("section", pz, [
 				r[12] ||= c("h3", { class: "pn-gp-title" }, " Axe Y ", -1),
-				c("label", pz, [c("input", {
+				c("label", mz, [c("input", {
 					type: "checkbox",
 					checked: e.modelValue.orthonormal,
 					onChange: r[2] ||= (e) => a({ orthonormal: e.target.checked })
-				}, null, 40, mz), r[9] ||= c("span", null, "Orthonormé", -1)]),
+				}, null, 40, hz), r[9] ||= c("span", null, "Orthonormé", -1)]),
 				c("div", { class: C(["pn-gp-row", { "pn-gp-disabled": e.modelValue.orthonormal }]) }, [
 					r[10] ||= c("label", { class: "pn-gp-label" }, "Min", -1),
 					c("input", {
@@ -39040,7 +39112,7 @@ var UI = /* @__PURE__ */ d({
 						disabled: e.modelValue.orthonormal,
 						value: e.modelValue.yMin,
 						onChange: r[3] ||= (e) => a({ yMin: +e.target.value })
-					}, null, 40, hz),
+					}, null, 40, gz),
 					r[11] ||= c("label", { class: "pn-gp-label" }, "Max", -1),
 					c("input", {
 						type: "number",
@@ -39048,17 +39120,17 @@ var UI = /* @__PURE__ */ d({
 						disabled: e.modelValue.orthonormal,
 						value: e.modelValue.yMax,
 						onChange: r[4] ||= (e) => a({ yMax: +e.target.value })
-					}, null, 40, gz)
+					}, null, 40, _z)
 				], 2)
 			]),
-			c("section", _z, [
+			c("section", vz, [
 				r[15] ||= c("h3", { class: "pn-gp-title" }, " Affichage ", -1),
-				c("label", vz, [c("input", {
+				c("label", yz, [c("input", {
 					type: "checkbox",
 					checked: e.modelValue.showGrid,
 					onChange: r[5] ||= (e) => a({ showGrid: e.target.checked })
-				}, null, 40, yz), r[13] ||= c("span", null, "Grille", -1)]),
-				c("div", bz, [r[14] ||= c("span", { class: "pn-gp-label" }, "Labels", -1), (k(), s(t, null, M([
+				}, null, 40, bz), r[13] ||= c("span", null, "Grille", -1)]),
+				c("div", xz, [r[14] ||= c("span", { class: "pn-gp-label" }, "Labels", -1), (k(), s(t, null, M([
 					{
 						id: "all",
 						label: "Tous"
@@ -39080,10 +39152,10 @@ var UI = /* @__PURE__ */ d({
 					value: t.id,
 					checked: e.modelValue.labelMode === t.id,
 					onChange: (e) => a({ labelMode: t.id })
-				}, null, 40, xz), c("span", null, I(t.label), 1)])), 64))])
+				}, null, 40, Sz), c("span", null, I(t.label), 1)])), 64))])
 			]),
-			c("section", Sz, [
-				c("div", Cz, [r[17] ||= c("h3", { class: "pn-gp-title" }, " Fonctions ", -1), c("button", {
+			c("section", Cz, [
+				c("div", wz, [r[17] ||= c("h3", { class: "pn-gp-title" }, " Fonctions ", -1), c("button", {
 					class: "btn btn-ghost pn-gp-add-btn",
 					type: "button",
 					onClick: f
@@ -39099,24 +39171,24 @@ var UI = /* @__PURE__ */ d({
 						placeholder: "ex: sin(x)",
 						value: e.expr,
 						onInput: (e) => d(t, { expr: e.target.value })
-					}, null, 40, wz),
+					}, null, 40, Tz),
 					c("input", {
 						type: "color",
 						class: "pn-gp-color",
 						value: e.color,
 						onInput: (e) => d(t, { color: e.target.value })
-					}, null, 40, Tz),
+					}, null, 40, Ez),
 					c("button", {
 						class: "btn btn-ghost pn-gp-remove-btn",
 						type: "button",
 						onClick: (e) => p(t)
-					}, [u(iF, { icon: "xmark" })], 8, Ez)
+					}, [u(iF, { icon: "xmark" })], 8, Dz)
 				]))), 128)),
-				e.modelValue.functions.length === 0 ? (k(), s("p", Dz, " Aucune fonction — cliquez sur Ajouter. ")) : o("", !0)
+				e.modelValue.functions.length === 0 ? (k(), s("p", Oz, " Aucune fonction — cliquez sur Ajouter. ")) : o("", !0)
 			])
 		]));
 	}
-}), kz = { class: "pn-ged-left" }, Az = { class: "pn-ged-right" }, jz = { class: "pn-ged-preview-wrap" }, Mz = /* @__PURE__ */ d({
+}), Az = { class: "pn-ged-left" }, jz = { class: "pn-ged-right" }, Mz = { class: "pn-ged-preview-wrap" }, Nz = /* @__PURE__ */ d({
 	__name: "GraphEditDialog",
 	props: {
 		open: { type: Boolean },
@@ -39149,15 +39221,15 @@ var UI = /* @__PURE__ */ d({
 		function d() {
 			r("cancel");
 		}
-		return (t, n) => (k(), a(nz, {
+		return (t, n) => (k(), a(rz, {
 			open: e.open,
 			onConfirm: l,
 			onCancel: d
 		}, {
-			default: ce(() => [c("div", kz, [u(Oz, {
+			default: ce(() => [c("div", Az, [u(kz, {
 				modelValue: i.value,
 				"onUpdate:modelValue": n[0] ||= (e) => i.value = e
-			}, null, 8, ["modelValue"])]), c("div", Az, [n[1] ||= c("div", { class: "pn-ged-preview-label" }, " Aperçu ", -1), c("div", jz, [c("canvas", {
+			}, null, 8, ["modelValue"])]), c("div", jz, [n[1] ||= c("div", { class: "pn-ged-preview-label" }, " Aperçu ", -1), c("div", Mz, [c("canvas", {
 				ref_key: "canvasEl",
 				ref: o,
 				class: "pn-ged-canvas"
@@ -39168,7 +39240,7 @@ var UI = /* @__PURE__ */ d({
 });
 //#endregion
 //#region src/composables/useCanvasTransform.ts
-function Nz(e, t = {}) {
+function Pz(e, t = {}) {
 	let { panButton: n = 0, onTransformChange: r, canPan: a } = t, o = .1, s = .15, c = F({
 		x: 0,
 		y: 0,
@@ -39288,7 +39360,7 @@ function Nz(e, t = {}) {
 }
 //#endregion
 //#region src/vue/NoteCanvas.vue?vue&type=script&setup=true&lang.ts
-var Pz = { class: "note-canvas-wrapper" }, Fz = {
+var Fz = { class: "note-canvas-wrapper" }, Iz = {
 	key: 0,
 	style: {
 		position: "fixed",
@@ -39307,10 +39379,10 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 		"max-height": "50vh",
 		overflow: "hidden"
 	}
-}, Iz = {
+}, Lz = {
 	key: 0,
 	class: "mini-panel"
-}, Lz = { class: "mini-panel-row" }, Rz = ["disabled"], zz = ["disabled"], Bz = 500, Vz = 200, Hz = 6, Uz = /* @__PURE__ */ d({
+}, Rz = { class: "mini-panel-row" }, zz = ["disabled"], Bz = ["disabled"], Vz = 500, Hz = 200, Uz = 6, Wz = /* @__PURE__ */ d({
 	__name: "NoteCanvas",
 	props: {
 		background: { default: () => ({
@@ -39335,10 +39407,10 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 	emits: ["tool-change"],
 	setup(e, { expose: n, emit: l }) {
 		YN() || JN(BP());
-		let d = IF(), f = l, p = e, m = j(null), { transform: h, zoomIn: g, zoomOut: _, zoomTo: v, resetView: y, fitView: b, fitBounds: S } = Nz(m, {
+		let d = IF(), f = l, p = e, m = j(null), { transform: h, zoomIn: g, zoomOut: _, zoomTo: v, resetView: y, fitView: b, fitBounds: S } = Pz(m, {
 			panButton: 2,
 			onTransformChange: () => {
-				d.viewScale = h.scale, d.engine?.setViewTransform(h.x, h.y, h.scale), d.engine?.draw();
+				d.viewScale = h.scale, d.viewX = h.x, d.viewY = h.y, d.engine?.setViewTransform(h.x, h.y, h.scale), d.engine?.draw();
 			},
 			canPan: () => d.tool.tool === "move"
 		}), w = ee(void 0), T = !1, D = !1, A = {
@@ -39353,7 +39425,7 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 		}, ne = null, re = !1, ie = {
 			x: 0,
 			y: 0
-		}, z = !1, ae = Vz + Bz, se = new Set([
+		}, z = !1, ae = Hz + Vz, se = new Set([
 			"pen",
 			"highlighter",
 			"eraser",
@@ -39411,8 +39483,8 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 			});
 		}
 		let Ce = {
-			text: oz,
-			graph: Mz
+			text: sz,
+			graph: Nz
 		}, we = j(!1), Te = ee(null), Ee = ee(null), De = i(() => Ee.value?.getDialogProps() ?? {}), Oe = !0;
 		function ke(e) {
 			if (!m.value) return {
@@ -39452,18 +39524,18 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 			if (d.tool.tool === "select") {
 				let n = w.value.findShapeAt(t.x, t.y);
 				if (e.shiftKey) {
-					n ? d.toggleInSelection(n) : (M = !0, N = t, F = !0);
+					n ? d.toggleInSelection(n) : (M = !0, N = t, F = !0, d.selectionInteracting = !0);
 					return;
 				}
 				if (d.selectedIds.length > 0 && w.value.isOverSelection(t.x, t.y)) {
-					te = !0, L = t, A = t, ne = n;
+					te = !0, L = t, A = t, ne = n, d.selectionInteracting = !0;
 					return;
 				}
 				if (n) {
 					d.highlightShape(n);
 					return;
 				}
-				M = !0, N = t, F = !1;
+				M = !0, N = t, F = !1, d.selectionInteracting = !0;
 				return;
 			}
 			let n = xe(e.pointerId);
@@ -39477,8 +39549,8 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 					x: e.clientX,
 					y: e.clientY
 				}, pe = t, de = setTimeout(() => {
-					de = null, B === "pending" && w.value.startHoldIndicator(pe.x, pe.y, Bz);
-				}, Vz), ue = setTimeout(() => {
+					de = null, B === "pending" && w.value.startHoldIndicator(pe.x, pe.y, Vz);
+				}, Hz), ue = setTimeout(() => {
 					ue = null, B === "pending" && (B = "adjusting", w.value.completeHoldIndicator(), w.value.hoverSnap(pe.x, pe.y, d.tool.tool));
 				}, ae);
 				return;
@@ -39531,7 +39603,7 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 			}
 			if (B === "pending") {
 				let t = e.clientX - fe.x, n = e.clientY - fe.y;
-				if (t * t + n * n > Hz * Hz) he(), Se(e.pointerId), w.value.pointerDown(pe.x, pe.y);
+				if (t * t + n * n > Uz * Uz) he(), Se(e.pointerId), w.value.pointerDown(pe.x, pe.y);
 				else return;
 			}
 			if (B === "adjusting") {
@@ -39563,7 +39635,7 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 			if (te) {
 				te = !1;
 				let t = ke(e), n = Math.hypot(t.x - L.x, t.y - L.y) * h.scale;
-				n <= 4 && ne ? d.highlightShape(ne) : n > 4 && w.value?.saveLocal(), ne = null, d.syncFromEngine();
+				n <= 4 && ne ? d.highlightShape(ne) : n > 4 && w.value?.saveLocal(), ne = null, d.selectionInteracting = !1, d.syncFromEngine();
 				return;
 			}
 			if (M) {
@@ -39574,7 +39646,7 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 					minY: Math.min(N.y, t.y),
 					maxX: Math.max(N.x, t.x),
 					maxY: Math.max(N.y, t.y)
-				}, F), d.syncSelectionFromEngine()) : F ? w.value?.drawMarquee(null) : d.clearSelection();
+				}, F), d.syncSelectionFromEngine()) : F ? w.value?.drawMarquee(null) : d.clearSelection(), d.selectionInteracting = !1;
 				return;
 			}
 			if (z) {
@@ -39635,7 +39707,7 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 		}), oe(() => d.tool.toolModes, () => {
 			w.value?.currentShape && w.value.cancelDraw();
 		}, { deep: !0 }), oe(() => d.tool.tool, (e) => {
-			B !== "idle" && he(), w.value?.currentShape && w.value.cancelDraw(), z && (z = !1, w.value?.endErase(), d.syncFromEngine()), e !== "select" && d.selectedIds.length && d.clearSelection();
+			B !== "idle" && he(), w.value?.currentShape && w.value.cancelDraw(), z && (z = !1, w.value?.endErase(), d.syncFromEngine()), d.selectionInteracting = !1, e !== "select" && d.selectedIds.length && d.clearSelection();
 		}), oe(() => ({ ...d.tool }), (e) => {
 			f("tool-change", e);
 		}, { deep: !0 }), oe(() => p.background, (e) => {
@@ -39671,7 +39743,7 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 			}));
 		}), O(() => {
 			window.removeEventListener("keydown", Re), w.value?.destroy();
-		}), n({ engine: w }), (e, n) => (k(), s("div", Pz, [
+		}), n({ engine: w }), (e, n) => (k(), s("div", Fz, [
 			c("div", {
 				ref_key: "canvasEl",
 				ref: m,
@@ -39694,7 +39766,8 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 				onConfirm: Ie,
 				onCancel: Le
 			}), null, 16, ["open"])) : o("", !0),
-			R(_e) ? (k(), s(t, { key: 1 }, [ye.value ? (k(), s("div", Fz, I(ve.value.join("\n") || "(aucun event)"), 1)) : o("", !0), c("button", {
+			u(QR),
+			R(_e) ? (k(), s(t, { key: 1 }, [ye.value ? (k(), s("div", Iz, I(ve.value.join("\n") || "(aucun event)"), 1)) : o("", !0), c("button", {
 				style: {
 					position: "fixed",
 					top: "4px",
@@ -39714,17 +39787,17 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 			u(ZR),
 			u(DI),
 			u(r, { name: "mini" }, {
-				default: ce(() => [R(d).sidebarOpen ? o("", !0) : (k(), s("div", Iz, [c("div", Lz, [c("button", {
+				default: ce(() => [R(d).sidebarOpen ? o("", !0) : (k(), s("div", Lz, [c("div", Rz, [c("button", {
 					class: "btn",
 					disabled: !R(d).canUndo,
 					title: "Annuler",
 					onClick: n[2] ||= (e) => R(d).undo()
-				}, [u(iF, { icon: "rotate-left" })], 8, Rz), c("button", {
+				}, [u(iF, { icon: "rotate-left" })], 8, zz), c("button", {
 					class: "btn",
 					disabled: !R(d).canRedo,
 					title: "Rétablir",
 					onClick: n[3] ||= (e) => R(d).redo()
-				}, [u(iF, { icon: "rotate-right" })], 8, zz)]), c("button", {
+				}, [u(iF, { icon: "rotate-right" })], 8, Bz)]), c("button", {
 					class: "btn mini-open",
 					title: "Ouvrir le panneau",
 					onClick: n[4] ||= (e) => R(d).sidebarOpen = !0
@@ -39736,4 +39809,4 @@ var Pz = { class: "note-canvas-wrapper" }, Fz = {
 	}
 });
 //#endregion
-export { Fk as Engine, xe as Layer, Uz as NoteCanvas, iF as PiIcon, CF as initPdfWorker, ve as t };
+export { Fk as Engine, xe as Layer, Wz as NoteCanvas, iF as PiIcon, CF as initPdfWorker, ve as t };

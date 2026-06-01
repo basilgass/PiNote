@@ -8,6 +8,7 @@ import NoteTools from '@pi-vue/NoteTools.vue'
 import NoteSidebar from '@pi-vue/components/Sidebar/NoteSidebar.vue'
 import ToolHint from '@pi-vue/components/ToolHint.vue'
 import PointerStatus from '@pi-vue/components/PointerStatus.vue'
+import SelectionToolbar from '@pi-vue/components/SelectionToolbar.vue'
 import TextEditDialog from '@pi-vue/components/Widget/TextEditDialog.vue'
 import GraphEditDialog from '@pi-vue/components/Widget/GraphEditDialog.vue'
 import {useCanvasTransform} from '../composables/useCanvasTransform'
@@ -47,6 +48,8 @@ const {transform, zoomIn, zoomOut, zoomTo, resetView, fitView, fitBounds} = useC
   panButton: 2,
   onTransformChange: () => {
     store.viewScale = transform.scale
+    store.viewX = transform.x
+    store.viewY = transform.y
     store.engine?.setViewTransform(transform.x, transform.y, transform.scale)
     store.engine?.draw()
   },
@@ -249,6 +252,7 @@ function onPointerDown(event: PointerEvent) {
         isMarqueeing = true                // Shift+glisser vide : marquee additif
         marqueeStart = pos
         marqueeAdditive = true
+        store.selectionInteracting = true
       }
       return
     }
@@ -258,6 +262,7 @@ function onPointerDown(event: PointerEvent) {
       selectionMoveStart = pos
       movePrevPos = pos
       selectionPressedId = id              // pour réduire à un objet si clic sans glissé
+      store.selectionInteracting = true
       return
     }
     if (id) {
@@ -268,6 +273,7 @@ function onPointerDown(event: PointerEvent) {
     isMarqueeing = true
     marqueeStart = pos
     marqueeAdditive = false
+    store.selectionInteracting = true
     return
   }
 
@@ -470,6 +476,7 @@ function onPointerUp(event: PointerEvent) {
       engine.value?.saveLocal()
     }
     selectionPressedId = null
+    store.selectionInteracting = false
     store.syncFromEngine()
     return
   }
@@ -493,6 +500,7 @@ function onPointerUp(event: PointerEvent) {
     } else {
       engine.value?.drawMarquee(null)      // Shift+clic vide sans glissé : efface le marquee
     }
+    store.selectionInteracting = false
     return
   }
 
@@ -615,6 +623,7 @@ watch(() => store.tool.tool, (newTool) => {
     engine.value?.endErase()
     store.syncFromEngine()
   }
+  store.selectionInteracting = false
   if (newTool !== 'select' && store.selectedIds.length) {
     store.clearSelection()
   }
@@ -738,6 +747,9 @@ defineExpose({engine})
 			@confirm="commitWidget"
 			@cancel="cancelWidget"
 		/>
+
+		<!-- Barre flottante d'actions de la sélection -->
+		<selection-toolbar />
 
 		<!-- HUD de debug pointer events. Activer via setConfig({debug:{pointerHud:true}}) ou la prop config. Voir pinote.md §18. -->
 		<template v-if="debugEnabled">
