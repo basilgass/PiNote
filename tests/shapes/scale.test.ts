@@ -1,6 +1,7 @@
 import {describe, it, expect} from 'vitest'
 import {Segment} from '../../src/shapes/Segment'
 import {Stroke} from '../../src/shapes/Stroke'
+import {Circle} from '../../src/shapes/Circle'
 
 describe('Segment.scale (défaut point-based)', () => {
   it('met les extrémités et la largeur à l\'échelle autour du pivot', () => {
@@ -29,5 +30,14 @@ describe('Stroke.scale', () => {
     s.scale(2, {x: 0, y: 0})
     expect(s.points[1].x).toBeCloseTo(20)
     expect(s.width).toBeCloseTo(6)
+  })
+})
+
+describe('Circle.scale (défaut point-based)', () => {
+  it('met centre et rayon à l\'échelle', () => {
+    const c = new Circle({cx: 10, cy: 0, radius: 5})
+    c.scale(2, {x: 0, y: 0})
+    expect(c.cx).toBeCloseTo(20)
+    expect(c.radius).toBeCloseTo(10)
   })
 })

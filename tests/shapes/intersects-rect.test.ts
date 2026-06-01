@@ -1,6 +1,7 @@
 import {describe, it, expect} from 'vitest'
 import {Segment} from '../../src/shapes/Segment'
 import {Stroke} from '../../src/shapes/Stroke'
+import {Circle} from '../../src/shapes/Circle'
 import type {Bounds} from '../../src/shapes/GeometryTypes'
 
 const rect: Bounds = {minX: 0, minY: 0, maxX: 10, maxY: 10}
@@ -30,5 +31,17 @@ describe('Stroke.intersectsRect', () => {
       {x: 60, y: 60, t: 1, pressure: 0},
     ]})
     expect(s.intersectsRect(rect)).toBe(false)
+  })
+})
+
+describe('Circle.intersectsRect (disque)', () => {
+  it('vrai quand le disque recouvre le rect', () => {
+    const c = new Circle({cx: 5, cy: 5, radius: 2})
+    expect(c.intersectsRect(rect)).toBe(true)
+  })
+  it('faux quand la bbox chevauche mais le disque n\'atteint pas le rect (coin)', () => {
+    // bbox -6..0 chevauche le rect en (0,0), mais le disque (dist coin ≈4.24 > 3) ne touche pas
+    const c = new Circle({cx: -3, cy: -3, radius: 3})
+    expect(c.intersectsRect(rect)).toBe(false)
   })
 })
