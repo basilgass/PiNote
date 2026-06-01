@@ -1,7 +1,8 @@
 import {StrokePoint, ToolType} from "../types"
 import {AbstractShape} from "./AbstractShape"
-import {Bounds, CircleGeom, Segment, SnapCandidate} from "./GeometryTypes"
+import {Bounds, CircleGeom, Point, Segment, SnapCandidate} from "./GeometryTypes"
 import {ShapeOptions, StrokeBasedShape} from "./Adaptable"
+import {pointInRect, segmentIntersectsRect} from "./rect-intersect"
 import {getConfig} from "../config/PiNoteConfig"
 
 export interface StrokeConfig {
@@ -54,6 +55,28 @@ export class Stroke extends AbstractShape implements StrokeBasedShape {
     translate(dx: number, dy: number) {
         for (const p of this.points) { p.x += dx; p.y += dy }
         this._cachedPts = null
+    }
+
+    scale(factor: number, pivot: Point): void {
+        for (const p of this.points) {
+            p.x = pivot.x + (p.x - pivot.x) * factor
+            p.y = pivot.y + (p.y - pivot.y) * factor
+        }
+        this.width *= factor
+        this._cachedPts = null
+    }
+
+    intersectsRect(rect: Bounds): boolean {
+        if (this.points.length === 0) return false
+        const b = this.getBounds()
+        if (!b) return false
+        if (b.maxX < rect.minX || b.minX > rect.maxX || b.maxY < rect.minY || b.minY > rect.maxY) return false
+        if (this.points.length === 1) return pointInRect(this.points[0].x, this.points[0].y, rect)
+        for (let i = 0; i < this.points.length - 1; i++) {
+            const p = this.points[i], q = this.points[i + 1]
+            if (segmentIntersectsRect(p.x, p.y, q.x, q.y, rect)) return true
+        }
+        return false
     }
 
     isEmpty() {
