@@ -1230,7 +1230,7 @@ export class Engine {
      * Dessine le rectangle de marquee (coords monde) sur l'overlay, ou l'efface
      * et redessine la sélection si `rect` est null.
      */
-    drawMarquee(rect: Bounds | null) {
+    drawMarquee(rect: Bounds | null, additive = false) {
         this.overlay.clear()
         if (!rect) {
             this._drawSelectionOverlay()
@@ -1241,6 +1241,11 @@ export class Engine {
         ctx.save()
         ctx.translate(tx, ty)
         ctx.scale(scale, scale)
+        // Aperçu live : ce qui serait sélectionné (+ la sélection existante en mode additif).
+        const preview = new Set(pickShapesInRect(this._shapes, rect))
+        if (additive) for (const id of this._selection) preview.add(id)
+        this._outlineShapes(ctx, preview, scale)
+        // Rectangle de marquee par-dessus.
         const w = rect.maxX - rect.minX
         const h = rect.maxY - rect.minY
         ctx.fillStyle = Engine.COLORS.MARQUEE_FILL
@@ -1266,11 +1271,17 @@ export class Engine {
         ctx.save()
         ctx.translate(tx, ty)
         ctx.scale(scale, scale)
+        this._outlineShapes(ctx, this._selection, scale)
+        ctx.restore()
+    }
+
+    /** Contour pointillé (bbox + padding) autour de chaque shape de `ids`. Le ctx doit déjà être transformé (pan/zoom). */
+    private _outlineShapes(ctx: CanvasRenderingContext2D, ids: Iterable<string>, scale: number) {
         ctx.strokeStyle = Engine.COLORS.SELECTION
         ctx.lineWidth = 1.5 / scale
         ctx.setLineDash([5 / scale, 4 / scale])
         const pad = Engine.HIT.SELECTION_PAD_PX / scale
-        for (const id of this._selection) {
+        for (const id of ids) {
             const shape = this._shapes.find(s => s.id === id) as AbstractShape | undefined
             const bounds = shape?.getBounds()
             if (!bounds) continue
@@ -1280,7 +1291,6 @@ export class Engine {
             )
         }
         ctx.setLineDash([])
-        ctx.restore()
     }
 
     /** Rendu de la sélection unique : bbox + handles move/duplicate/delete (inchangé). */

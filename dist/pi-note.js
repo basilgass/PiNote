@@ -32237,15 +32237,18 @@ var Pk = class e {
 		else this._selection = new Set(n);
 		this._drawSelectionOverlay();
 	}
-	drawMarquee(t) {
+	drawMarquee(t, n = !1) {
 		if (this.overlay.clear(), !t) {
 			this._drawSelectionOverlay();
 			return;
 		}
-		let { x: n, y: r, scale: i } = this._viewTransform, a = this.overlay.ctx;
-		a.save(), a.translate(n, r), a.scale(i, i);
-		let o = t.maxX - t.minX, s = t.maxY - t.minY;
-		a.fillStyle = e.COLORS.MARQUEE_FILL, a.fillRect(t.minX, t.minY, o, s), a.strokeStyle = e.COLORS.SELECTION, a.lineWidth = 1 / i, a.setLineDash([4 / i, 3 / i]), a.strokeRect(t.minX, t.minY, o, s), a.setLineDash([]), a.restore();
+		let { x: r, y: i, scale: a } = this._viewTransform, o = this.overlay.ctx;
+		o.save(), o.translate(r, i), o.scale(a, a);
+		let s = new Set(wk(this._shapes, t));
+		if (n) for (let e of this._selection) s.add(e);
+		this._outlineShapes(o, s, a);
+		let c = t.maxX - t.minX, l = t.maxY - t.minY;
+		o.fillStyle = e.COLORS.MARQUEE_FILL, o.fillRect(t.minX, t.minY, c, l), o.strokeStyle = e.COLORS.SELECTION, o.lineWidth = 1 / a, o.setLineDash([4 / a, 3 / a]), o.strokeRect(t.minX, t.minY, c, l), o.setLineDash([]), o.restore();
 	}
 	_drawSelectionOverlay() {
 		if (this.overlay.clear(), this._selection.size === 0) return;
@@ -32253,14 +32256,17 @@ var Pk = class e {
 			this._drawSingleSelection([...this._selection][0]);
 			return;
 		}
-		let { x: t, y: n, scale: r } = this._viewTransform, i = this.overlay.ctx;
-		i.save(), i.translate(t, n), i.scale(r, r), i.strokeStyle = e.COLORS.SELECTION, i.lineWidth = 1.5 / r, i.setLineDash([5 / r, 4 / r]);
-		let a = e.HIT.SELECTION_PAD_PX / r;
-		for (let e of this._selection) {
-			let t = this._shapes.find((t) => t.id === e)?.getBounds();
-			t && i.strokeRect(t.minX - a, t.minY - a, t.maxX - t.minX + a * 2, t.maxY - t.minY + a * 2);
+		let { x: e, y: t, scale: n } = this._viewTransform, r = this.overlay.ctx;
+		r.save(), r.translate(e, t), r.scale(n, n), this._outlineShapes(r, this._selection, n), r.restore();
+	}
+	_outlineShapes(t, n, r) {
+		t.strokeStyle = e.COLORS.SELECTION, t.lineWidth = 1.5 / r, t.setLineDash([5 / r, 4 / r]);
+		let i = e.HIT.SELECTION_PAD_PX / r;
+		for (let e of n) {
+			let n = this._shapes.find((t) => t.id === e)?.getBounds();
+			n && t.strokeRect(n.minX - i, n.minY - i, n.maxX - n.minX + i * 2, n.maxY - n.minY + i * 2);
 		}
-		i.setLineDash([]), i.restore();
+		t.setLineDash([]);
 	}
 	_drawSingleSelection(t) {
 		let n = this._shapes.find((e) => e.id === t);
@@ -39470,7 +39476,7 @@ var Nz = { class: "note-canvas-wrapper" }, Pz = {
 					minY: Math.min(N.y, t.y),
 					maxX: Math.max(N.x, t.x),
 					maxY: Math.max(N.y, t.y)
-				});
+				}, F);
 				return;
 			}
 			if (z === "pending") {

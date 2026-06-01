@@ -360,7 +360,7 @@ function onPointerMove(event: PointerEvent) {
       minY: Math.min(marqueeStart.y, pos.y),
       maxX: Math.max(marqueeStart.x, pos.x),
       maxY: Math.max(marqueeStart.y, pos.y),
-    })
+    }, marqueeAdditive)
     return
   }
 
