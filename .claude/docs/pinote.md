@@ -125,14 +125,18 @@ endErase()                   → ferme la session, push une entrée 'erase' dans
 
 La gomme **ne passe pas par la FSM de dessin** : elle est invoquée directement depuis `NoteCanvas` (`pointerdown` → `beginErase` + `eraseAt`, `pointermove` → `eraseAt`, `pointerup` → `endErase`). Les anciens Stroke avec `tool='eraser'` chargés depuis le JSON sont filtrés à la désérialisation (format obsolète, log info).
 
-**Méthodes publiques — sélection / handles :**
+**Méthodes publiques — sélection :**
 
 ```
-highlightShape(id)           → dessine overlay de sélection
+highlightShape(id)           → sélection unique + overlay
 clearHighlight()             → efface overlay
-isOverMoveHandle(x, y)       → hit-test handle déplacement
-isOverDuplicateHandle(x, y)  → hit-test handle duplication
-isOverDeleteHandle(x, y)     → hit-test handle suppression
+selectMany / toggleSelection / clearSelection / isSelected
+selectInRect(rect, additive) → marquee « qui touche »
+getSelectionBounds()         → bbox de groupe (union)
+isOverSelection(x, y)        → point dans la bbox de groupe
+translateSelection(dx, dy)   → déplace tout le lot
+deleteSelection() / duplicateSelection() → actions du lot (annulables)
+drawMarquee(rect|null)       → rectangle de marquee + aperçu live
 
 moveShape(id, dx, dy)        → translate shape + redessine + saveLocal
 duplicateShape(id)           → clone JSON + offset 15px + saveLocal
@@ -160,18 +164,13 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **Guide de page (mise en page) :** `_pageFormat` (`PageFormat` dans `src/types`) dessine une feuille A4 (`794 × 1123` px CSS @ 96 DPI, coin haut-gauche à l'origine monde) sur la couche `REFERENCE` via `_drawPageGuide()` — feuille blanche + ombre portée + bordure, sous les shapes, suit le pan/zoom. Sérialisé dans `toJSONData`/`loadFromJSONData` (persistant par page). Indépendant de l'export A4 (qui reste inchangé). Dimensions fixes, non multipliées par le `devicePixelRatio`.
 
-**Handles de sélection** (positions en coordonnées monde) :
-- Haut-gauche du bounding box + padding 8px
-- Move ✛ bleu — `(hx, hy)`
-- Duplicate ⧉ bleu — `(hx + 20/scale, hy)`
-- Delete ✕ rouge — `(hx + 40/scale, hy)`
-- Hit radius : 14px écran
+**Overlay de sélection :** la sélection (mono ou multi) n'affiche que sa **bounding box** pointillée (+ contours par objet en multi) — padding 8px. Les anciens handles canvas (move ✛ / duplicate ⧉ / delete ✕) ont été **retirés** au profit de la barre flottante (Phase 3). Déplacement = glisser n'importe où dans la bbox.
 
-**Sélection multiple (Phase 1) :** l'Engine porte `_selection: Set<string>` (ids de premier niveau). Getters : `selectedShapeId` (= l'unique id si la sélection en contient un seul, sinon `null` — compat sidebar/Propriétés/handles), `selectedIds`. Méthodes : `highlightShape(id)` (unique), `selectMany(ids)`, `toggleSelection(id)`, `clearSelection()`, `isSelected(id)`, `selectInRect(rect, additive)`, `drawMarquee(rect|null)`. Le marquee (outil select, glisser sur le vide) sélectionne tout ce qui *touche* le rectangle via `pickShapesInRect` (`src/core/selection-pick.ts`, réutilise `intersectsRect`). Rendu : sélection unique = bbox + 3 handles (inchangé) ; sélection multiple = contour pointillé par objet (bbox de groupe + déplacement du lot → Phase 2). Côté store : `selectedIds` + `selectMany`/`toggleInSelection`/`clearSelection`/`syncSelectionFromEngine`.
+**Sélection multiple (Phase 1) :** l'Engine porte `_selection: Set<string>` (ids de premier niveau). Getters : `selectedShapeId` (= l'unique id si la sélection en contient un seul, sinon `null` — compat sidebar/Propriétés/handles), `selectedIds`. Méthodes : `highlightShape(id)` (unique), `selectMany(ids)`, `toggleSelection(id)`, `clearSelection()`, `isSelected(id)`, `selectInRect(rect, additive)`, `drawMarquee(rect|null)`. Le marquee (outil select, glisser sur le vide) sélectionne tout ce qui *touche* le rectangle via `pickShapesInRect` (`src/core/selection-pick.ts`, réutilise `intersectsRect`). Rendu : bbox pointillée (sélection unique) ; contour par objet + bbox de groupe (multi). Côté store : `selectedIds` + `selectMany`/`toggleInSelection`/`clearSelection`/`syncSelectionFromEngine`.
 
-**Déplacement de la sélection (Phase 2) :** `getSelectionBounds()` = union des bounds des éléments sélectionnés (`unionBounds` dans `src/core/selection-pick.ts`). `isOverSelection(x, y)` teste l'appartenance à cette bbox (+ padding). `translateSelection(dx, dy)` déplace tout le lot. Rendu multi (`_drawMultiSelection`) : contours par objet + bbox de groupe + poignée de déplacement ✛ (poignée factorisée `_drawMoveHandle`, partagée avec la sélection unique). Geste (`NoteCanvas`) : glisser dans la bbox (taille ≥ 1, sans Shift) → déplace le lot ; clic sans glissé sur un objet du lot → réduit à cet objet. Poignées de coin → `scale` reportées en Phase 6. Déplacement non annulable (parité avec `moveShape` mono).
+**Déplacement de la sélection (Phase 2) :** `getSelectionBounds()` = union des bounds des éléments sélectionnés (`unionBounds` dans `src/core/selection-pick.ts`). `isOverSelection(x, y)` teste l'appartenance à cette bbox (+ padding). `translateSelection(dx, dy)` déplace tout le lot. Rendu multi (`_drawMultiSelection`) : contours par objet + bbox de groupe. Geste (`NoteCanvas`) : glisser dans la bbox (taille ≥ 1, sans Shift) → déplace le lot (curseur `move`) ; clic sans glissé sur un objet du lot → réduit à cet objet. Poignées de coin → `scale` reportées en Phase 6. Déplacement non annulable (parité avec `moveShape` mono).
 
-**Barre flottante (Phase 3) :** `SelectionToolbar.vue` (dans `src/vue/components/`) affiche dupliquer + supprimer au-dessus de la bbox de la sélection. Position = projection monde→écran du centre du bord supérieur de `store.selectionBounds` via `store.viewX`/`viewY`/`viewScale` (synchronisés par `NoteCanvas.onTransformChange`). Masquée pendant un glissé (`store.selectionInteracting`). Actions : `store.duplicateSelection()` / `deleteSelection()` → `Engine.duplicateSelection()` / `deleteSelection()`, toutes deux annulables via l'entrée d'historique générique `{type:'bulk', before, after}` (mêmes branches `else` que `erase` dans undo/redo). Styles dans `pi-note.css` (`.selection-toolbar`), icône `clone` dans `icons.ts`. Apparaît pour toute sélection non vide (mono comprise).
+**Barre flottante (Phase 3) :** `SelectionToolbar.vue` (dans `src/vue/components/`) affiche dupliquer + supprimer au-dessus de la bbox de la sélection. Position = projection monde→écran du centre du bord supérieur de `store.selectionBounds` via `store.viewX`/`viewY`/`viewScale` (synchronisés par `NoteCanvas.onTransformChange`). Masquée pendant un glissé (`store.selectionInteracting`). Actions : `store.duplicateSelection()` / `deleteSelection()` → `Engine.duplicateSelection()` / `deleteSelection()`, toutes deux annulables via l'entrée d'historique générique `{type:'bulk', before, after}` (mêmes branches `else` que `erase` dans undo/redo). Styles dans `pi-note.css` (`.selection-toolbar`), icône `clone` dans `icons.ts`. Apparaît pour toute sélection non vide (mono comprise). C'est l'**unique interface d'actions** de la sélection (les handles canvas ont été retirés). Boutons à venir dans cette barre : **grouper / dégrouper** (Phase 5), **réordonner / z-order** (Phase 8).
 
 **LocalStorage :** sauvegarde automatique à chaque finalisation de shape (via `_commitCurrentShape`), `moveShape`, `duplicateShape`, `destroyById`. Rollback silencieux si erreur.
 
@@ -603,7 +602,7 @@ pointerleave/cancel → onPointerUp
 - `touchstart` ≥ 2 doigts → `engine.cancelDraw()` (laisse passer le pinch-zoom)
 - Curseur réactif : `pointer` sur 1er/dernier point validé pendant un dessin
 - Édition d'un widget existant : double-clic sur la shape ouvre son dialog
-- Select : gestion des 3 handles (move/duplicate/delete) via store
+- Select : clic/Shift+clic/marquee + déplacement du lot (glisser dans la bbox) ; actions via la barre flottante
 
 **Composable :** `useCanvasTransform` — zoom/pan souris + touch (pinch)
 

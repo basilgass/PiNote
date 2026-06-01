@@ -60,9 +60,7 @@ const {transform, zoomIn, zoomOut, zoomTo, resetView, fitView, fitBounds} = useC
 
 const engine = shallowRef<Engine | undefined>(undefined)
 
-// Déplacement / duplication de shape sélectionnée
-let isMovingShape = false
-let isDuplicatingShape = false
+// Déplacement (curseur précédent pour le déplacement du lot)
 let movePrevPos = {x: 0, y: 0}
 
 // Marquee (rectangle de sélection — outil select, glisser sur le vide)
@@ -225,23 +223,6 @@ function onPointerDown(event: PointerEvent) {
 
   const pos = toCanvasCoords(event)
 
-  // Handles de la shape sélectionnée (supprimer / dupliquer / déplacer)
-  if (store.selectedShapeId) {
-    if (engine.value.isOverDeleteHandle(pos.x, pos.y)) {
-      store.destroyShape(store.selectedShapeId)
-      return
-    }
-    if (engine.value.isOverDuplicateHandle(pos.x, pos.y)) {
-      isDuplicatingShape = true
-      return
-    }
-    if (engine.value.isOverMoveHandle(pos.x, pos.y)) {
-      isMovingShape = true
-      movePrevPos = pos
-      return
-    }
-  }
-
   // Outil select : clic / Shift+clic / glisser-vide (marquee)
   if (store.tool.tool === 'select') {
     const id = engine.value.findShapeAt(pos.x, pos.y)
@@ -352,13 +333,6 @@ function onPointerMove(event: PointerEvent) {
     return
   }
 
-  if (isMovingShape && store.selectedShapeId) {
-    const pos = toCanvasCoords(event)
-    engine.value?.moveShape(store.selectedShapeId, pos.x - movePrevPos.x, pos.y - movePrevPos.y)
-    movePrevPos = pos
-    return
-  }
-
   if (isErasing) {
     const pos = toCanvasCoords(event)
     const resolved = resolveToolForPointer(event.pointerId)
@@ -416,12 +390,8 @@ function onPointerMove(event: PointerEvent) {
       canvasEl.value.style.cursor = 'pointer'
     } else if (engine.value?.currentShape && engine.value.isOverLastPoint(pos.x, pos.y)) {
       canvasEl.value.style.cursor = 'pointer'
-    } else if (store.selectedShapeId && engine.value?.isOverMoveHandle(pos.x, pos.y)) {
-      canvasEl.value.style.cursor = 'grab'
-    } else if (store.selectedShapeId && engine.value?.isOverDeleteHandle(pos.x, pos.y)) {
-      canvasEl.value.style.cursor = 'not-allowed'
-    } else if (store.selectedShapeId && engine.value?.isOverDuplicateHandle(pos.x, pos.y)) {
-      canvasEl.value.style.cursor = 'copy'
+    } else if (store.tool.tool === 'select' && store.selectedIds.length && engine.value?.isOverSelection(pos.x, pos.y)) {
+      canvasEl.value.style.cursor = 'move'
     } else if (store.tool.tool === 'select') {
       canvasEl.value.style.cursor = engine.value?.findShapeAt(pos.x, pos.y) ? 'pointer' : ''
     } else {
@@ -444,24 +414,6 @@ function onPointerUp(event: PointerEvent) {
 
   if (isPanning) {
     isPanning = false
-    return
-  }
-
-  if (isDuplicatingShape) {
-    isDuplicatingShape = false
-    if (store.selectedShapeId) {
-      engine.value?.duplicateShape(store.selectedShapeId)
-      store.syncSelectionFromEngine()
-    }
-    store.syncFromEngine()
-    return
-  }
-
-  if (isMovingShape) {
-    isMovingShape = false
-    if (canvasEl.value) canvasEl.value.style.cursor = ''
-    engine.value?.saveLocal()
-    store.syncFromEngine()
     return
   }
 
