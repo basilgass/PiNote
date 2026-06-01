@@ -58,6 +58,7 @@ type SnapResolution = { x: number; y: number; snapResult: SnapResult | null }
 type HistoryEntry =
     | { type: 'add'; shape: Adaptable }
     | { type: 'erase'; before: Adaptable[]; after: Adaptable[] }
+    | { type: 'bulk'; before: Adaptable[]; after: Adaptable[] }
 
 export class Engine {
     public bezier = false // toggle global
@@ -1236,6 +1237,46 @@ export class Engine {
         if (!b) return false
         const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
         return x >= b.minX - pad && x <= b.maxX + pad && y >= b.minY - pad && y <= b.maxY + pad
+    }
+
+    /** Supprime tous les éléments sélectionnés (annulable en une étape). */
+    deleteSelection() {
+        if (this._selection.size === 0) return
+        const before = this._shapes.slice()
+        this._shapes = this._shapes.filter(s => !this._selection.has(s.id))
+        this._selection.clear()
+        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Duplique tous les éléments sélectionnés (décalés de 15px), puis sélectionne les copies. Annulable. */
+    duplicateSelection() {
+        if (this._selection.size === 0) return
+        const before = this._shapes.slice()
+        const clones: Adaptable[] = []
+        for (const id of this._selection) {
+            const shape = this._shapes.find(s => s.id === id)
+            if (!shape) continue
+            // JSON.parse/stringify garantit une copie profonde (pas de références partagées)
+            const json = JSON.parse(JSON.stringify(shape.toJSON()))
+            delete json.options.id   // force new ID
+            json.options.hidden = false
+            const clone = ShapeFactory.fromJSON(json)
+            if (!clone) continue
+            clone.translate(15, 15)
+            clones.push(clone)
+        }
+        if (clones.length === 0) return
+        this._shapes.push(...clones)
+        this._selection = new Set(clones.map(c => c.id))
+        this._history.push({type: 'bulk', before, after: this._shapes.slice()})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
     }
 
     /**
