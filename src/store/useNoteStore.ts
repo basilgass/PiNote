@@ -162,6 +162,10 @@ export const useNoteStore = defineStore('note', () => {
   const selectionInteracting = ref(false)
   /** Vrai si la sélection contient au moins un groupe (active le bouton dégrouper). */
   const selectionHasGroup = ref(false)
+  /** Mode de transformation de la sélection. Étape 5 : seul 'resize' est actif ('rotate' réservé). */
+  const selectionTransformMode = ref<'resize' | 'rotate'>('resize')
+  /** Pivot du redimensionnement : 'corner' (coin opposé) ou 'center' (centre de la bbox). */
+  const selectionPivotMode = ref<'corner' | 'center'>('corner')
   const canUndo = ref(false)
   const canRedo = ref(false)
   const layers = ref<LayerName[]>([])
@@ -263,6 +267,17 @@ export const useNoteStore = defineStore('note', () => {
     engine.value?.ungroupSelection()
     syncSelectionFromEngine()
     syncFromEngine()
+  }
+
+  /** Change le mode de transformation. La rotation est désactivée à l'étape 5 (no-op). */
+  function setSelectionTransformMode(mode: 'resize' | 'rotate') {
+    if (mode === 'rotate') return
+    selectionTransformMode.value = mode
+  }
+
+  /** Bascule le pivot du redimensionnement entre coin opposé et centre. */
+  function toggleSelectionPivotMode() {
+    selectionPivotMode.value = selectionPivotMode.value === 'corner' ? 'center' : 'corner'
   }
 
   /** Met à jour les propriétés d'une forme existante */
@@ -698,6 +713,7 @@ export const useNoteStore = defineStore('note', () => {
     selectionBounds, selectionInteracting, refreshSelectionBounds,
     deleteSelection, duplicateSelection,
     selectionHasGroup, groupSelection, ungroupSelection,
+    selectionTransformMode, selectionPivotMode, setSelectionTransformMode, toggleSelectionPivotMode,
     toggleLayerVisibility,
     // Canvas
     backgroundState, title, snapGrid, pageFormat, setPageFormat,
