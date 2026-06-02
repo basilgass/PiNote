@@ -17,6 +17,7 @@ import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
 import {pickShapesInRect, unionBounds} from "@core/selection-pick"
+import {handleCorners, resolvePivot, scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
 import type {SnapResult} from "../snap/SnapResult"
@@ -60,6 +61,7 @@ type HistoryEntry =
     | { type: 'erase'; before: Adaptable[]; after: Adaptable[] }
     | { type: 'bulk'; before: Adaptable[]; after: Adaptable[]; selBefore: string[]; selAfter: string[] }
     | { type: 'move'; ids: string[]; dx: number; dy: number }
+    | { type: 'scale'; ids: string[]; factor: number; pivot: Point }
 
 export class Engine {
     public bezier = false // toggle global
@@ -141,6 +143,8 @@ export class Engine {
     private _eraseSession: { before: Adaptable[]; layer: LayerName | null } | null = null
     /** Session de déplacement de la sélection en cours : ids + delta total accumulé (pour l'undo). */
     private _moveSession: { ids: string[]; dx: number; dy: number } | null = null
+    /** Session de redimensionnement en cours : ids + pivot fixe + coin saisi + facteur cumulé (pour l'undo). */
+    private _scaleSession: { ids: string[]; pivot: Point; startCorner: Point; factor: number } | null = null
     private _snapGridEnabled = false
     private _snapGridSize = 80
     private _gridPreviewTimer: ReturnType<typeof setTimeout> | null = null
@@ -1167,6 +1171,13 @@ export class Engine {
                 if (shape) shape.translate(-entry.dx, -entry.dy)
             }
             this._selection = new Set(entry.ids)
+        } else if (entry.type === 'scale') {
+            const inv = 1 / entry.factor
+            for (const id of entry.ids) {
+                const shape = this._shapes.find(s => s.id === id)
+                if (shape) shape.scale(inv, entry.pivot)
+            }
+            this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.before.slice()
             // élague les ids sélectionnés qui ne font plus partie de _shapes
@@ -1192,6 +1203,12 @@ export class Engine {
             for (const id of entry.ids) {
                 const shape = this._shapes.find(s => s.id === id)
                 if (shape) shape.translate(entry.dx, entry.dy)
+            }
+            this._selection = new Set(entry.ids)
+        } else if (entry.type === 'scale') {
+            for (const id of entry.ids) {
+                const shape = this._shapes.find(s => s.id === id)
+                if (shape) shape.scale(entry.factor, entry.pivot)
             }
             this._selection = new Set(entry.ids)
         } else {
@@ -1269,6 +1286,57 @@ export class Engine {
         if (!session) return
         if (Math.abs(session.dx) < 1e-6 && Math.abs(session.dy) < 1e-6) return
         this._history.push({type: 'move', ids: session.ids, dx: session.dx, dy: session.dy})
+        this._redoStack = []
+        this._safeSave()
+    }
+
+    /** Coin de poignée sous (x,y) en coords monde, ou null. Tolérance HANDLE_TOLERANCE_PX écran. */
+    hitSelectionHandle(x: number, y: number): ResizeHandle | null {
+        const bounds = this.getSelectionBounds()
+        if (!bounds) return null
+        const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
+        const tol = Engine.HIT.HANDLE_TOLERANCE_PX / this._viewTransform.scale
+        const corners = handleCorners(bounds, pad)
+        for (const key of ['tl', 'tr', 'bl', 'br'] as ResizeHandle[]) {
+            const c = corners[key]
+            if (Math.hypot(x - c.x, y - c.y) <= tol) return key
+        }
+        return null
+    }
+
+    /** Démarre une session de redimensionnement : capture le pivot fixe, le coin saisi et le facteur cumulé. */
+    beginSelectionScale(handle: ResizeHandle, pivotMode: PivotMode) {
+        const bounds = this.getSelectionBounds()
+        if (!bounds) return
+        const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
+        const pivot = resolvePivot(bounds, handle, pivotMode, pad)
+        const startCorner = handleCorners(bounds, pad)[handle]
+        this._scaleSession = {ids: [...this._selection], pivot, startCorner, factor: 1}
+    }
+
+    /** Met la sélection à l'échelle pour que le coin saisi suive (x,y). Cumul multiplicatif autour du pivot fixe. */
+    updateSelectionScale(x: number, y: number) {
+        const s = this._scaleSession
+        if (!s) return
+        const target = scaleFactorFrom(s.pivot, s.startCorner, {x, y})
+        const delta = target / s.factor
+        if (Math.abs(delta - 1) < 1e-9) return
+        for (const id of s.ids) {
+            const shape = this._shapes.find(sh => sh.id === id)
+            if (shape) shape.scale(delta, s.pivot)
+        }
+        s.factor = target
+        this._markGeometryDirty()
+        this.draw()
+    }
+
+    /** Termine la session de redimensionnement : pousse une entrée d'historique si le facteur a changé. */
+    endSelectionScale() {
+        const s = this._scaleSession
+        this._scaleSession = null
+        if (!s) return
+        if (Math.abs(s.factor - 1) < 1e-4) return
+        this._history.push({type: 'scale', ids: s.ids, factor: s.factor, pivot: s.pivot})
         this._redoStack = []
         this._safeSave()
     }
@@ -1452,6 +1520,7 @@ export class Engine {
         ctx.lineWidth = 1.5 / scale
         ctx.setLineDash([])
         ctx.strokeRect(x, y, w, h)
+        this._drawResizeHandles(ctx, bounds, scale)
         ctx.restore()
     }
 
@@ -1471,6 +1540,24 @@ export class Engine {
             )
         }
         ctx.setLineDash([])
+    }
+
+    /** Dessine 4 poignées carrées blanches aux coins de la bbox (ctx déjà transformé pan/zoom). */
+    private _drawResizeHandles(ctx: CanvasRenderingContext2D, bounds: Bounds, scale: number) {
+        const pad = Engine.HIT.SELECTION_PAD_PX / scale
+        const r = Engine.HIT.HANDLE_RADIUS_PX / scale
+        const corners = handleCorners(bounds, pad)
+        ctx.setLineDash([])
+        ctx.fillStyle = 'white'
+        ctx.strokeStyle = Engine.COLORS.SELECTION
+        ctx.lineWidth = 1.5 / scale
+        for (const key of ['tl', 'tr', 'bl', 'br'] as ResizeHandle[]) {
+            const c = corners[key]
+            ctx.beginPath()
+            ctx.rect(c.x - r, c.y - r, r * 2, r * 2)
+            ctx.fill()
+            ctx.stroke()
+        }
     }
 
     /** Rendu de la sélection unique : bbox seule (actions via la barre flottante). */
@@ -1495,6 +1582,7 @@ export class Engine {
         ctx.setLineDash([5 / scale, 4 / scale])
         ctx.strokeRect(x, y, w, h)
         ctx.setLineDash([])
+        this._drawResizeHandles(ctx, bounds, scale)
         ctx.restore()
     }
 
