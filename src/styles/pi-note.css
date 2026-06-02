@@ -1757,3 +1757,10 @@
   transform: translate(-50%, calc(-100% - 8px));
   pointer-events: auto;
 }
+
+.selection-toolbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 2px;
+  background: var(--pn-border);
+}

@@ -16,6 +16,13 @@ const style = computed(() => {
   const top = b.minY * store.viewScale + store.viewY
   return {left: `${left}px`, top: `${top}px`}
 })
+
+const pivotIcon = computed(() => store.selectionPivotMode === 'corner' ? 'pivot-corner' : 'pivot-center')
+const pivotTitle = computed(() =>
+  store.selectionPivotMode === 'corner'
+    ? 'Pivot : coin opposé (cliquer pour centrer)'
+    : 'Pivot : centre (cliquer pour coin opposé)'
+)
 </script>
 
 <template>
@@ -24,6 +31,34 @@ const style = computed(() => {
     class="selection-toolbar"
     :style="style"
   >
+    <!-- Section transformation : mode (resize actif / rotation grisée) + toggle de pivot -->
+    <button
+      class="btn"
+      :class="{ 'btn-active': store.selectionTransformMode === 'resize' }"
+      title="Redimensionner"
+      @click="store.setSelectionTransformMode('resize')"
+    >
+      <PiIcon icon="expand" />
+    </button>
+    <button
+      class="btn"
+      disabled
+      title="Rotation (à venir)"
+    >
+      <PiIcon icon="rotate-right" />
+    </button>
+    <button
+      v-if="store.selectionTransformMode === 'resize'"
+      class="btn"
+      :title="pivotTitle"
+      @click="store.toggleSelectionPivotMode()"
+    >
+      <PiIcon :icon="pivotIcon" />
+    </button>
+
+    <span class="selection-toolbar-sep" />
+
+    <!-- Section actions -->
     <button
       v-if="store.selectedIds.length >= 2"
       class="btn"
