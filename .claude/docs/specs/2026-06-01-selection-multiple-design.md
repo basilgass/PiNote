@@ -94,15 +94,27 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
 - Multi-sélection sans groupe : `scale` appliquée à chaque élément autour du **pivot commun**
   (coin opposé de la bounding box globale de la sélection).
 
-### 5. Overlay de sélection (handles)
+### 5. Overlay de sélection (poignées de redimensionnement)
 
 - L'Engine calcule la **bounding box de la sélection** (union des bounds des éléments
   sélectionnés).
-- Sur l'overlay : contour de la bbox + **4 poignées de coin** (resize) + poignée de
-  déplacement.
-- Interaction : glisser un coin = scale uniforme autour du coin opposé ; glisser l'intérieur
-  / la poignée move = translate de toute la sélection.
-- Hit radius des poignées : 14px écran (cohérent avec l'existant).
+- Sur l'overlay : contour de la bbox + **4 poignées de coin** (resize). Pas de poignée de
+  déplacement (le déplacement = glissé dans la bbox, décision Phase 3). Pas de poignée
+  centrale (référence d'échelle instable près du centre — voir §6, toggle de pivot).
+- Interaction : glisser un coin = `scale` uniforme. Le **pivot** dépend du toggle de pivot de
+  la barre flottante : `coin opposé` (défaut) ou `centre` de la bbox. Facteur =
+  `dist(pivot, souris) / dist(pivot, coin_au_départ)` (stable car pivot ≠ coin tiré dans les
+  deux cas). Glisser l'intérieur de la bbox = translate de toute la sélection.
+- Hit radius des poignées : 14px écran (cohérent avec l'existant), projection monde→écran via
+  `viewX/viewY/viewScale`.
+- **Tactile d'abord** : l'usage principal est sur tablette / écran interactif, donc **pas de
+  raccourci clavier** (pas d'Alt pour le centré) — le pivot se choisit via un bouton-toggle,
+  dans l'idiome des outils multi-mode existants (`ShapeFactory.getModes` / `toolModes`).
+- **Mode rotation** : la barre porte un sélecteur de mode `redimensionner` / `rotation`.
+  L'étape 5 livre uniquement le mode redimensionner ; le bouton rotation est **présent mais
+  grisé** (pose l'UX). La rotation complète est une **étape dédiée future** (impact contrat
+  fort : nouvelle méthode `rotate(angle, pivot)` sur toutes les shapes + sérialisation + snap,
+  shapes paramétriques alignées aux axes à repenser). Voir Hors-scope.
 
 ### 6. UI des actions — barre flottante + panneau Propriétés
 
@@ -118,6 +130,11 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
     (pas de bouton « déplacer »). Phase 3 livre **dupliquer + supprimer**. Boutons à ajouter
     dans cette barre par la suite : **grouper / dégrouper** (étape 4) et
     **réordonner / z-order** (étape 7). La barre est conçue pour être facilement extensible.
+  - **Mise à jour (Étape 5) :** la barre gagne une **section transformation**, visuellement
+    **séparée** (séparateur) de la section actions (grouper/dégrouper/dupliquer/supprimer).
+    Section transformation : **sélecteur de mode** `redimensionner` (actif) / `rotation`
+    (grisé, future) + **toggle de pivot** `coin opposé` ⇄ `centre` (visible en mode
+    redimensionner). Le toggle de pivot remplace l'Alt façon Photoshop (cible tactile).
 - **Panneau Propriétés** : `Sidebar/ShapeProperties.vue` étendu pour la multi-sélection —
   compte d'objets, éditeur de **couleur commune** (appliquée à tous via `setSelectionColor`),
   boutons grouper / supprimer.
@@ -140,6 +157,11 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
 - Les **nouvelles opérations deviennent annulables** : nouveaux types d'entrées d'historique
   pour `group` / `ungroup`, `scale`, suppression multiple, changement de couleur. Toute
   nouvelle action vide le `_redoStack` (règle existante conservée).
+- **Redimensionnement (étape 5)** : entrée `{type:'scale', ids, factor, pivot}`, cumul du
+  geste (session `beginSelectionScale` / `endSelectionScale`, seuil pour ignorer un
+  micro-geste). Undo = `scale(1/factor, pivot)` sur chaque id ; redo = `scale(factor, pivot)`.
+  Le pivot étant fixe pendant tout le glissé, le cumul du facteur est multiplicatif et
+  l'inverse est exact (transformation affine uniforme). Sur le modèle de l'entrée `move`.
 
 ## Découpage en étapes testables sur le build preview
 
@@ -149,7 +171,7 @@ pour l'étape 0).
 > **Ordre révisé (2026-06-01)** : la « couleur commune » a été déplacée en fin de chantier
 > (après le z-order). Elle n'a aucune dépendance amont et profite d'arriver après les groupes
 > et le panneau Navigation (foyer naturel pour une édition de propriétés multi/groupe). Les
-> étapes 0-3 sont **livrées et mergées dans `main`**.
+> étapes 0-4 sont **livrées et mergées dans `main`**.
 
 | # | Étape | Critère de test |
 |---|---|---|
@@ -157,8 +179,8 @@ pour l'étape 0).
 | 1 | ✅ **Marquee + multi-sélection** : glisser sur le vide → rectangle → surligne tout ce qui touche ; Shift+clic ajoute/retire | preview : tracer un cadre, voir la sélection multiple |
 | 2 | ✅ **Déplacement de la sélection** (translate du lot) + bbox overlay | preview : déplacer plusieurs objets d'un coup |
 | 3 | ✅ **Barre flottante** : supprimer + dupliquer la sélection (handles canvas retirés) | preview : supprimer / dupliquer le lot |
-| 4 | **Grouper / Dégrouper** (`Group` + sérialisation + undo) ; boutons grouper/dégrouper dans la barre | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
-| 5 | **Redimensionnement** (poignées de coin → `scale`) | preview : redimensionner le lot |
+| 4 | ✅ **Grouper / Dégrouper** (`Group` + sérialisation + undo) ; boutons grouper/dégrouper dans la barre | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
+| 5 | **Redimensionnement** (poignées de coin → `scale` ; toggle de pivot coin opposé/centre ; sélecteur de mode resize/rotation avec rotation grisée ; undo `scale`) | preview : redimensionner le lot, centré et par coin opposé |
 | 6 | **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
 | 7 | **Drag-drop z-order** + entrer/sortir d'un groupe ; boutons réordonner dans la barre | preview : réordonner |
 | 8 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
@@ -181,5 +203,10 @@ pour l'étape 0).
 
 - Sélection / édition d'un enfant isolé à l'intérieur d'un groupe sans dégrouper.
 - Redimensionnement non-uniforme (étirement X/Y indépendant → ellipses).
-- Rotation de la sélection.
+- **Rotation de la sélection** : reportée en **étape dédiée future** (le mode est posé dans
+  l'UI dès l'étape 5, bouton grisé). Impact contrat fort : nouvelle méthode
+  `rotate(angle, pivot)` sur toutes les shapes + `Group`, sérialisation d'un angle, snap à
+  adapter, et refonte des shapes paramétriques alignées aux axes (`Rectangle`, `Circle`,
+  `TextShape`, `Arc`, `GraphShape`) dont `getBounds()` n'est plus la géométrie une fois
+  tournées. Mérite sa propre phase de brainstorming/spec.
 - Z-order drag-drop (étape 7) et migration des boutons undo/redo (étape 9, nettoyage).
