@@ -1748,6 +1748,27 @@
   gap: 8px;
 }
 
+/* Item de menu (bottom-sheet d'actions de la sélection). */
+.pn-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pn-text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.pn-menu-item:hover:not(:disabled) { background: var(--pn-bg-hover); }
+.pn-menu-item:disabled { opacity: 0.45; cursor: default; }
+.pn-menu-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+.pn-menu-item em { color: var(--pn-text-faint); font-style: italic; }
+
 /* Sur mobile : plein largeur edge-to-edge */
 @media (max-width: 600px) {
   .pn-popover-sheet {

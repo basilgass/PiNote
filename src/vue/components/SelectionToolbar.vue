@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {useNoteStore} from '../../store/useNoteStore'
 import PiIcon from './PiIcon.vue'
+import Popover from './Popover.vue'
 
 const store = useNoteStore()
 
@@ -17,12 +18,23 @@ const style = computed(() => {
   return {left: `${left}px`, top: `${top}px`}
 })
 
+// Bouton transform : tap = cycle le pivot (corner ⇄ center). Le type scale/rotate
+// (rotation déférée) n'a pas de contrôle pour l'instant.
 const pivotIcon = computed(() => store.selectionPivotMode === 'corner' ? 'pivot-corner' : 'pivot-center')
 const pivotTitle = computed(() =>
   store.selectionPivotMode === 'corner'
-    ? 'Pivot : coin opposé (cliquer pour centrer)'
-    : 'Pivot : centre (cliquer pour coin opposé)'
+    ? 'Transformer : pivot coin opposé (toucher pour centrer)'
+    : 'Transformer : pivot centre (toucher pour coin opposé)'
 )
+
+// Menu (bottom-sheet) : actions secondaires, extensible.
+const menuOpen = ref(false)
+
+/** Exécute une action de menu puis ferme le menu. */
+function run(fn: () => void) {
+  fn()
+  menuOpen.value = false
+}
 </script>
 
 <template>
@@ -31,66 +43,15 @@ const pivotTitle = computed(() =>
     class="selection-toolbar"
     :style="style"
   >
-    <!-- Section transformation : mode (resize actif / rotation grisée) + toggle de pivot -->
+    <!-- Transform : tap = cycle pivot -->
     <button
-      class="btn"
-      :class="{ 'btn-active': store.selectionTransformMode === 'resize' }"
-      title="Redimensionner"
-      @click="store.setSelectionTransformMode('resize')"
-    >
-      <PiIcon icon="expand" />
-    </button>
-    <button
-      class="btn"
-      disabled
-      title="Rotation (à venir)"
-    >
-      <PiIcon icon="rotate-right" />
-    </button>
-    <button
-      v-if="store.selectionTransformMode === 'resize'"
       class="btn"
       :title="pivotTitle"
       @click="store.toggleSelectionPivotMode()"
     >
       <PiIcon :icon="pivotIcon" />
     </button>
-
-    <span class="selection-toolbar-sep" />
-
-    <!-- Section z-order -->
-    <button class="btn" title="Premier plan" @click="store.reorderSelection('front')">
-      <PiIcon icon="z-front" />
-    </button>
-    <button class="btn" title="Avancer" @click="store.reorderSelection('forward')">
-      <PiIcon icon="z-forward" />
-    </button>
-    <button class="btn" title="Reculer" @click="store.reorderSelection('backward')">
-      <PiIcon icon="z-backward" />
-    </button>
-    <button class="btn" title="Arrière-plan" @click="store.reorderSelection('back')">
-      <PiIcon icon="z-back" />
-    </button>
-
-    <span class="selection-toolbar-sep" />
-
-    <!-- Section actions -->
-    <button
-      v-if="store.selectedIds.length >= 2"
-      class="btn"
-      title="Grouper la sélection"
-      @click="store.groupSelection()"
-    >
-      <PiIcon icon="group" />
-    </button>
-    <button
-      v-if="store.selectionHasGroup"
-      class="btn"
-      title="Dégrouper"
-      @click="store.ungroupSelection()"
-    >
-      <PiIcon icon="ungroup" />
-    </button>
+    <!-- Dupliquer -->
     <button
       class="btn"
       title="Dupliquer la sélection"
@@ -98,6 +59,7 @@ const pivotTitle = computed(() =>
     >
       <PiIcon icon="clone" />
     </button>
+    <!-- Supprimer -->
     <button
       class="btn"
       title="Supprimer la sélection"
@@ -105,5 +67,57 @@ const pivotTitle = computed(() =>
     >
       <PiIcon icon="trash-can" />
     </button>
+    <!-- Menu (actions secondaires, extensible) -->
+    <button
+      class="btn"
+      title="Plus d'actions"
+      @click="menuOpen = true"
+    >
+      <PiIcon icon="ellipsis" />
+    </button>
+
+    <Popover
+      v-model="menuOpen"
+      title="Actions"
+    >
+      <!-- Z-order -->
+      <button class="pn-menu-item" @click="run(() => store.reorderSelection('front'))">
+        <PiIcon icon="z-front" /><span>Premier plan</span>
+      </button>
+      <button class="pn-menu-item" @click="run(() => store.reorderSelection('forward'))">
+        <PiIcon icon="z-forward" /><span>Avancer</span>
+      </button>
+      <button class="pn-menu-item" @click="run(() => store.reorderSelection('backward'))">
+        <PiIcon icon="z-backward" /><span>Reculer</span>
+      </button>
+      <button class="pn-menu-item" @click="run(() => store.reorderSelection('back'))">
+        <PiIcon icon="z-back" /><span>Arrière-plan</span>
+      </button>
+
+      <!-- Grouper / Dégrouper (contextuels) -->
+      <button
+        v-if="store.selectedIds.length >= 2"
+        class="pn-menu-item"
+        @click="run(() => store.groupSelection())"
+      >
+        <PiIcon icon="group" /><span>Grouper</span>
+      </button>
+      <button
+        v-if="store.selectionHasGroup"
+        class="pn-menu-item"
+        @click="run(() => store.ungroupSelection())"
+      >
+        <PiIcon icon="ungroup" /><span>Dégrouper</span>
+      </button>
+
+      <!-- Couleur commune : emplacement réservé (étape 8) -->
+      <button
+        class="pn-menu-item"
+        disabled
+        title="Bientôt disponible"
+      >
+        <PiIcon icon="palette" /><span>Couleur commune <em>(à venir)</em></span>
+      </button>
+    </Popover>
   </div>
 </template>
