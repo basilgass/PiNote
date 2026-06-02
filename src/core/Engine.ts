@@ -18,6 +18,7 @@ import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
 import {pickShapesInRect, unionBounds} from "@core/selection-pick"
 import {handleCorners, resolvePivot, scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
+import {reorder, type ZOrderOp} from "@core/z-order"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
 import type {SnapResult} from "../snap/SnapResult"
@@ -1439,6 +1440,46 @@ export class Engine {
         }
         this._selection = freed
         this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: [...freed]})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Réapplique un ordre de premier niveau à `_shapes` à partir d'une liste d'ids (ordre de dessin). */
+    private _applyOrder(orderedIds: string[]): boolean {
+        const byId = new Map(this._shapes.map(s => [s.id, s]))
+        const next = orderedIds.map(id => byId.get(id)).filter((s): s is Adaptable => s !== undefined)
+        // Garde-fou : ne réapplique que si c'est une permutation complète (même cardinalité).
+        if (next.length !== this._shapes.length) return false
+        this._shapes = next
+        return true
+    }
+
+    /** Réordonne la sélection (z-order) via un bouton. Annulable. */
+    reorderSelection(op: ZOrderOp) {
+        if (this._selection.size === 0) return
+        const ids = this._shapes.map(s => s.id)
+        const nextIds = reorder(ids, this._selection, op)
+        if (nextIds.every((id, i) => id === ids[i])) return   // no-op
+        const before = this._shapes.slice()
+        const selBefore = [...this._selection]
+        this._applyOrder(nextIds)
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: selBefore})
+        this._redoStack = []
+        this._markGeometryDirty()
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Applique un nouvel ordre de premier niveau (glisser dans le navigateur). `orderedIds` en ordre de dessin. Annulable. */
+    reorderTopLevel(orderedIds: string[]) {
+        const ids = this._shapes.map(s => s.id)
+        if (orderedIds.length === ids.length && orderedIds.every((id, i) => id === ids[i])) return // no-op
+        const before = this._shapes.slice()
+        const selBefore = [...this._selection]
+        if (!this._applyOrder(orderedIds)) return
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: selBefore})
         this._redoStack = []
         this._markGeometryDirty()
         this.draw()
