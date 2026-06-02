@@ -1646,17 +1646,25 @@ export class Engine {
     }
 
     // --- Shape destruction ---
+    /** Supprime une shape par id. Annulable via une entrée d'historique `bulk`. */
     destroyById(id: string) {
         const idx = this._shapes.findIndex(s => s.id === id)
         if (idx === -1) return
-        const [removed] = this._shapes.splice(idx, 1)
+        const before = this._shapes.slice()
+        const selBefore = [...this._selection]
+        this._shapes.splice(idx, 1)
         this._selection.delete(id)
+        this._history.push({type: 'bulk', before, after: this._shapes.slice(), selBefore, selAfter: [...this._selection]})
+        this._redoStack = []
         this._markGeometryDirty()
         this.draw()
         try {
             this.saveLocal()
         } catch {
-            this._shapes.splice(idx, 0, removed)
+            // rollback : restaure l'état et retire l'entrée d'historique
+            this._shapes = before
+            this._selection = new Set(selBefore)
+            this._history.pop()
             this._markGeometryDirty()
             this.draw()
         }

@@ -32,10 +32,34 @@ function isActive(row: { depth: number; shape: { id: string }; parentId: string 
   return store.selectedIds.includes(selectionTarget(row))
 }
 
-function onRowClick(row: { depth: number; shape: { id: string }; parentId: string | null }, event: MouseEvent) {
+/** Timer pour distinguer simple/double clic sur un groupe (le double-clic déplie sans sélectionner). */
+let clickTimer: ReturnType<typeof setTimeout> | null = null
+
+function onRowClick(row: { depth: number; isGroup: boolean; shape: { id: string }; parentId: string | null }, event: MouseEvent) {
   const id = selectionTarget(row)
-  if (event.shiftKey) store.toggleInSelection(id)
-  else store.highlightShape(id)
+  if (event.shiftKey) {
+    store.toggleInSelection(id)
+    return
+  }
+  if (row.isGroup) {
+    // Diffère la sélection : un double-clic l'annulera au profit du pli/dépli.
+    if (clickTimer) clearTimeout(clickTimer)
+    clickTimer = setTimeout(() => {
+      clickTimer = null
+      store.highlightShape(id)
+    }, 220)
+    return
+  }
+  store.highlightShape(id)
+}
+
+function onRowDblClick(row: { isGroup: boolean; shape: { id: string } }) {
+  if (!row.isGroup) return
+  if (clickTimer) {           // annule la sélection en attente
+    clearTimeout(clickTimer)
+    clickTimer = null
+  }
+  toggleExpand(row.shape.id)
 }
 
 function toggleExpand(id: string) {
@@ -58,23 +82,10 @@ function toggleExpand(id: string) {
       v-for="row in rows"
       :key="row.shape.id"
       class="h-row nav-row"
-      :class="{ active: isActive(row), 'nav-child': row.depth === 1 }"
+      :class="{ active: isActive(row), 'nav-child': row.depth === 1, 'nav-group': row.isGroup }"
       @click="onRowClick(row, $event)"
+      @dblclick="onRowDblClick(row)"
     >
-      <!-- Chevron d'expansion (groupes de premier niveau uniquement) -->
-      <button
-        v-if="row.isGroup"
-        class="btn-icon nav-toggle"
-        :title="expanded.has(row.shape.id) ? 'Replier' : 'Déplier'"
-        @click.stop="toggleExpand(row.shape.id)"
-      >
-        <PiIcon :icon="expanded.has(row.shape.id) ? 'chevron-down' : 'chevron-right'" />
-      </button>
-      <span
-        v-else-if="row.depth === 0"
-        class="nav-toggle-spacer"
-      />
-
       <span
         v-if="row.shape.color && !row.isGroup"
         class="h-color"
@@ -92,6 +103,16 @@ function toggleExpand(id: string) {
       >
         {{ labelFor(row) }}
       </span>
+
+      <!-- Chevron d'expansion, placé après le titre (groupes uniquement) -->
+      <button
+        v-if="row.isGroup"
+        class="btn-icon nav-toggle"
+        :title="expanded.has(row.shape.id) ? 'Replier' : 'Déplier'"
+        @click.stop="toggleExpand(row.shape.id)"
+      >
+        <PiIcon :icon="expanded.has(row.shape.id) ? 'chevron-down' : 'chevron-right'" />
+      </button>
 
       <!-- Actions : premier niveau uniquement (enfants en lecture seule) -->
       <template v-if="row.depth === 0">
