@@ -73,6 +73,9 @@ let isMovingSelection = false
 let selectionMoveStart = {x: 0, y: 0}
 let selectionPressedId: string | null = null
 
+// Redimensionnement du lot (outil select, glisser une poignée de coin)
+let isResizingSelection = false
+
 // Pan manuel (outil 'move')
 let isPanning = false
 let panStart = {x: 0, y: 0}
@@ -237,6 +240,16 @@ function onPointerDown(event: PointerEvent) {
       }
       return
     }
+    // Poignée de coin → redimensionnement (prioritaire sur le déplacement : coins au bord de la bbox).
+    if (store.selectedIds.length > 0) {
+      const handle = engine.value.hitSelectionHandle(pos.x, pos.y)
+      if (handle) {
+        isResizingSelection = true
+        store.selectionInteracting = true
+        engine.value.beginSelectionScale(handle, store.selectionPivotMode)
+        return
+      }
+    }
     // Glisser à l'intérieur de la bbox de la sélection (taille ≥ 1) → déplacer tout le lot.
     if (store.selectedIds.length > 0 && engine.value.isOverSelection(pos.x, pos.y)) {
       isMovingSelection = true
@@ -341,6 +354,12 @@ function onPointerMove(event: PointerEvent) {
     return
   }
 
+  if (isResizingSelection) {
+    const pos = toCanvasCoords(event)
+    engine.value?.updateSelectionScale(pos.x, pos.y)
+    return
+  }
+
   if (isMovingSelection) {
     const pos = toCanvasCoords(event)
     engine.value?.translateSelection(pos.x - movePrevPos.x, pos.y - movePrevPos.y)
@@ -387,10 +406,16 @@ function onPointerMove(event: PointerEvent) {
 
   // Curseur selon la proximité des handles, premier/dernier point, ou outil select
   if (canvasEl.value) {
+    const handle = store.tool.tool === 'select' && store.selectedIds.length
+      ? engine.value?.hitSelectionHandle(pos.x, pos.y)
+      : null
     if (engine.value?.currentShape && engine.value.isOverFirstPoint(pos.x, pos.y)) {
       canvasEl.value.style.cursor = 'pointer'
     } else if (engine.value?.currentShape && engine.value.isOverLastPoint(pos.x, pos.y)) {
       canvasEl.value.style.cursor = 'pointer'
+    } else if (handle) {
+      // tl/br = diagonale ↘, tr/bl = diagonale ↙
+      canvasEl.value.style.cursor = (handle === 'tl' || handle === 'br') ? 'nwse-resize' : 'nesw-resize'
     } else if (store.tool.tool === 'select' && store.selectedIds.length && engine.value?.isOverSelection(pos.x, pos.y)) {
       canvasEl.value.style.cursor = 'move'
     } else if (store.tool.tool === 'select') {
@@ -415,6 +440,15 @@ function onPointerUp(event: PointerEvent) {
 
   if (isPanning) {
     isPanning = false
+    return
+  }
+
+  if (isResizingSelection) {
+    isResizingSelection = false
+    engine.value?.endSelectionScale()   // pousse l'entrée d'undo si le facteur a changé
+    store.refreshSelectionBounds()       // la bbox a changé : recale la barre flottante
+    store.selectionInteracting = false
+    store.syncFromEngine()
     return
   }
 
