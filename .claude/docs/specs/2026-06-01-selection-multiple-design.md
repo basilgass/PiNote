@@ -112,9 +112,9 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
   dans l'idiome des outils multi-mode existants (`ShapeFactory.getModes` / `toolModes`).
 - **Mode rotation** : la barre porte un sélecteur de mode `redimensionner` / `rotation`.
   L'étape 5 livre uniquement le mode redimensionner ; le bouton rotation est **présent mais
-  grisé** (pose l'UX). La rotation complète est une **étape dédiée future** (impact contrat
+  grisé** (pose l'UX). La rotation complète fait l'objet de l'**étape 8** (impact contrat
   fort : nouvelle méthode `rotate(angle, pivot)` sur toutes les shapes + sérialisation + snap,
-  shapes paramétriques alignées aux axes à repenser). Voir Hors-scope.
+  shapes paramétriques alignées aux axes à repenser).
 
 ### 6. UI des actions — barre flottante + panneau Propriétés
 
@@ -140,7 +140,7 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
     un bouton qui **cycle le pivot** au tap (corner ⇄ center, idiome tap-to-cycle de PiNote ;
     plus de sélecteur de mode ni de séparateurs) ; `menu` = **bottom-sheet** (`Popover.vue`)
     extensible contenant le **z-order** (4 actions), **grouper / dégrouper** (contextuels) et
-    la **couleur commune** (emplacement réservé/grisé, étape 8). Décision : **pas de
+    la **couleur commune** (emplacement réservé/grisé, étape 9). Décision : **pas de
     long-press** (peu découvrable, risqué au tactile, incohérent avec le tap-to-cycle). Le
     type scale/rotate n'a plus de contrôle UI tant que la rotation est déférée.
 - **Panneau Propriétés** : `Sidebar/ShapeProperties.vue` étendu pour la multi-sélection —
@@ -205,8 +205,9 @@ pour l'étape 0).
 | 5 | ✅ **Redimensionnement** (poignées de coin → `scale` ; toggle de pivot coin opposé/centre ; sélecteur de mode resize/rotation avec rotation grisée ; undo `scale`) | preview : redimensionner le lot, centré et par coin opposé |
 | 6 | ✅ **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
 | 7 | ✅ **Z-order** (boutons + glisser pointer-based dans le navigateur ; refonte de la barre en menu) ; *entrer/sortir d'un groupe reporté en 7b* | preview : réordonner (boutons + glisser) |
-| 8 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
-| 9 | *(nettoyage)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
+| 8 | **Rotation des shapes** (`rotate(angle, pivot)` sur toutes les shapes + `Group`, sérialisation de l'angle, snap, refonte des shapes paramétriques ; mode rotation activé dans la barre) | preview : tourner une sélection, recharger (persistance) |
+| 9 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
+| 10 | *(nettoyage)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
 
 ## Notes d'implémentation
 
@@ -214,8 +215,9 @@ pour l'étape 0).
   déplacement (1-2) est utile même sans groupes ; le redimensionnement (5) fonctionne sur une
   multi-sélection libre, sans dépendre des groupes (4).
 - L'étape 0 (modèle pur, testable unitairement) ouvre le chantier ; le panneau Navigation (6)
-  bascule l'Historique pour ne pas casser la navigation pendant le développement. La couleur
-  commune (8) ferme la marche : sans dépendance, elle profite des groupes et du navigateur.
+  bascule l'Historique pour ne pas casser la navigation pendant le développement. La rotation
+  (8) introduit le contrat `rotate` ; la couleur commune (9) profite des groupes et du
+  navigateur ; la migration undo/redo (10) ferme la marche.
 - Respecter les règles projet : zéro `<style>` dans les `.vue` (tout dans
   `src/styles/pi-note.css`), priorité au store (pas de prop drilling), IDs via
   `ShapeFactory`, handles en coordonnées monde (hit radius 14px écran).
@@ -225,12 +227,12 @@ pour l'étape 0).
 
 - Sélection / édition d'un enfant isolé à l'intérieur d'un groupe sans dégrouper.
 - Redimensionnement non-uniforme (étirement X/Y indépendant → ellipses).
-- **Rotation de la sélection** : reportée en **étape dédiée future** (le mode est posé dans
+- **Rotation de la sélection** : désormais **planifiée en étape 8** (le mode est posé dans
   l'UI dès l'étape 5, bouton grisé). Impact contrat fort : nouvelle méthode
   `rotate(angle, pivot)` sur toutes les shapes + `Group`, sérialisation d'un angle, snap à
   adapter, et refonte des shapes paramétriques alignées aux axes (`Rectangle`, `Circle`,
   `TextShape`, `Arc`, `GraphShape`) dont `getBounds()` n'est plus la géométrie une fois
-  tournées. Mérite sa propre phase de brainstorming/spec.
+  tournées. Mérite sa propre phase de brainstorming/spec avant exécution.
 - **Entrer/sortir d'un objet d'un groupe par glisser** : reporté en **étape 7b future** (le
   z-order de l'étape 7 ne couvre que le réordonnancement de premier niveau). La réaffectation
   parent/enfant (drop-target imbriqué + cas d'undo) mérite son propre plan.
