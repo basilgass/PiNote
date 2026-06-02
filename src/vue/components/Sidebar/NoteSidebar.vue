@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref, watch} from 'vue'
-import SidebarPanelHistory from './SidebarPanelHistory.vue'
+import SidebarPanelNavigator from './SidebarPanelNavigator.vue'
 import SidebarPanelCanvas from './SidebarPanelCanvas.vue'
 import SidebarPanelProperties from './SidebarPanelProperties.vue'
 import SidebarPanelLayers from './SidebarPanelLayers.vue'
@@ -9,7 +9,7 @@ import {useNoteStore} from "../../../store/useNoteStore"
 
 const store = useNoteStore()
 
-const openHistory = ref(false)
+const openNavigator = ref(false)
 const openCanvas  = ref(false)
 const openProps   = ref(false)
 const openLayers  = ref(false)
@@ -56,21 +56,21 @@ watch(() => store.selectedShapeId, (id) => {
 			</div>
 		</div>
 
-		<!-- 1. Historique ───────────────────────────────── -->
+		<!-- 1. Navigation ───────────────────────────────── -->
 		<div class="sec sec-history">
 			<div class="sec-header-row">
 				<button
 					class="sec-header-btn"
-					@click="openHistory = !openHistory"
+					@click="openNavigator = !openNavigator"
 				>
-					<span class="sec-title">Historique</span>
+					<span class="sec-title">Navigation</span>
 					<span
 						class="chevron"
-						:class="{ open: openHistory }"
+						:class="{ open: openNavigator }"
 					><PiIcon icon="chevron-right" /></span>
 				</button>
 			</div>
-			<sidebar-panel-history v-show="openHistory" />
+			<sidebar-panel-navigator v-show="openNavigator" />
 		</div>
 
 		<!-- 2. Canvas ───────────────────────────────────── -->
