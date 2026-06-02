@@ -142,6 +142,26 @@ export const ICONS: Record<string, IconDef> = {
     viewBox: '0 0 24 24',
     content: '<rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/>',
   },
+  'z-front': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="7" y="9" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.5"/><rect x="4" y="4" width="11" height="11" rx="1.5" fill="currentColor"/><path d="M9.5 1.5l3 3h-2v2h-2v-2h-2z" fill="currentColor"/>',
+  },
+  'z-forward': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="7" y="9" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.5"/><rect x="4" y="4" width="11" height="11" rx="1.5" fill="currentColor"/>',
+  },
+  'z-backward': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="6" y="4" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.5"/><rect x="9" y="9" width="11" height="11" rx="1.5" fill="currentColor"/>',
+  },
+  'z-back': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="6" y="4" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.5"/><rect x="9" y="9" width="11" height="11" rx="1.5" fill="currentColor"/><path d="M14.5 22.5l-3-3h2v-2h2v2h2z" fill="currentColor"/>',
+  },
+  'grip': {
+    viewBox: '0 0 24 24',
+    content: '<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>',
+  },
   'circle': {
     viewBox: '0 0 512 512',
     content: '<path d="M464 256a208 208 0 1 0 -416 0 208 208 0 1 0 416 0zM0 256a256 256 0 1 1 512 0 256 256 0 1 1 -512 0z"/>',
