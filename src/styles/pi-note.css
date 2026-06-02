@@ -674,6 +674,20 @@
 }
 .h-label.hidden { opacity: 0.35; text-decoration: line-through; }
 
+/* ---- SidebarPanelNavigator (arbre) ----------------------- */
+.nav-row { gap: 4px; }
+
+/* Chevron d'expansion de groupe + espaceur d'alignement pour les non-groupes. */
+.nav-toggle { flex-shrink: 0; opacity: 0.7; }
+.nav-toggle-spacer { width: 18px; flex-shrink: 0; }
+
+/* Icône de groupe (remplace la pastille couleur). */
+.nav-group-icon { width: 13px; height: 13px; flex-shrink: 0; opacity: 0.8; }
+
+/* Lignes enfants : indentées, légèrement atténuées, non éditables. */
+.nav-child { padding-left: 26px; }
+.nav-child .h-label { font-size: 11.5px; color: var(--pn-text-muted); }
+
 /* SVG icons (PiIcon) inside buttons */
 .btn svg,
 .btn-icon svg,
