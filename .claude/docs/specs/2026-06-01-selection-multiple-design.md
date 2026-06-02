@@ -135,6 +135,14 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
     Section transformation : **sélecteur de mode** `redimensionner` (actif) / `rotation`
     (grisé, future) + **toggle de pivot** `coin opposé` ⇄ `centre` (visible en mode
     redimensionner). Le toggle de pivot remplace l'Alt façon Photoshop (cible tactile).
+  - **Mise à jour (Étape 7 — refonte) :** avec l'arrivée du z-order, la barre était devenue
+    trop large. Elle est **refondue en `|transform|duplicate|delete|menu|`** : `transform` =
+    un bouton qui **cycle le pivot** au tap (corner ⇄ center, idiome tap-to-cycle de PiNote ;
+    plus de sélecteur de mode ni de séparateurs) ; `menu` = **bottom-sheet** (`Popover.vue`)
+    extensible contenant le **z-order** (4 actions), **grouper / dégrouper** (contextuels) et
+    la **couleur commune** (emplacement réservé/grisé, étape 8). Décision : **pas de
+    long-press** (peu découvrable, risqué au tactile, incohérent avec le tap-to-cycle). Le
+    type scale/rotate n'a plus de contrôle UI tant que la rotation est déférée.
 - **Panneau Propriétés** : `Sidebar/ShapeProperties.vue` étendu pour la multi-sélection —
   compte d'objets, éditeur de **couleur commune** (appliquée à tous via `setSelectionColor`),
   boutons grouper / supprimer.
@@ -185,7 +193,7 @@ pour l'étape 0).
 > **Ordre révisé (2026-06-01)** : la « couleur commune » a été déplacée en fin de chantier
 > (après le z-order). Elle n'a aucune dépendance amont et profite d'arriver après les groupes
 > et le panneau Navigation (foyer naturel pour une édition de propriétés multi/groupe). Les
-> étapes 0-6 sont **livrées et mergées dans `main`**.
+> étapes 0-7 sont **livrées et mergées dans `main`**.
 
 | # | Étape | Critère de test |
 |---|---|---|
@@ -196,7 +204,7 @@ pour l'étape 0).
 | 4 | ✅ **Grouper / Dégrouper** (`Group` + sérialisation + undo) ; boutons grouper/dégrouper dans la barre | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
 | 5 | ✅ **Redimensionnement** (poignées de coin → `scale` ; toggle de pivot coin opposé/centre ; sélecteur de mode resize/rotation avec rotation grisée ; undo `scale`) | preview : redimensionner le lot, centré et par coin opposé |
 | 6 | ✅ **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
-| 7 | **Drag-drop z-order** + entrer/sortir d'un groupe ; boutons réordonner dans la barre | preview : réordonner |
+| 7 | ✅ **Z-order** (boutons + glisser pointer-based dans le navigateur ; refonte de la barre en menu) ; *entrer/sortir d'un groupe reporté en 7b* | preview : réordonner (boutons + glisser) |
 | 8 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
 | 9 | *(nettoyage)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
 
@@ -223,4 +231,7 @@ pour l'étape 0).
   adapter, et refonte des shapes paramétriques alignées aux axes (`Rectangle`, `Circle`,
   `TextShape`, `Arc`, `GraphShape`) dont `getBounds()` n'est plus la géométrie une fois
   tournées. Mérite sa propre phase de brainstorming/spec.
-- Z-order drag-drop (étape 7) et migration des boutons undo/redo (étape 9, nettoyage).
+- **Entrer/sortir d'un objet d'un groupe par glisser** : reporté en **étape 7b future** (le
+  z-order de l'étape 7 ne couvre que le réordonnancement de premier niveau). La réaffectation
+  parent/enfant (drop-target imbriqué + cas d'undo) mérite son propre plan.
+- Migration des boutons undo/redo (étape 9, nettoyage).
