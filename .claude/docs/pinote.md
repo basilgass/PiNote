@@ -137,6 +137,9 @@ isOverSelection(x, y)        → point dans la bbox de groupe
 translateSelection(dx, dy)   → déplace tout le lot
 deleteSelection() / duplicateSelection() → actions du lot (annulables)
 drawMarquee(rect|null)       → rectangle de marquee + aperçu live
+hitSelectionHandle(x, y)     → coin de poignée sous (x,y) : 'tl'|'tr'|'bl'|'br'|null
+beginSelectionScale(handle, pivotMode) / updateSelectionScale(x, y) / endSelectionScale()
+                             → session de redimensionnement annulable
 
 moveShape(id, dx, dy)        → translate shape + redessine + saveLocal
 duplicateShape(id)           → clone JSON + offset 15px + saveLocal
@@ -164,7 +167,7 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **Guide de page (mise en page) :** `_pageFormat` (`PageFormat` dans `src/types`) dessine une feuille A4 (`794 × 1123` px CSS @ 96 DPI, coin haut-gauche à l'origine monde) sur la couche `REFERENCE` via `_drawPageGuide()` — feuille blanche + ombre portée + bordure, sous les shapes, suit le pan/zoom. Sérialisé dans `toJSONData`/`loadFromJSONData` (persistant par page). Indépendant de l'export A4 (qui reste inchangé). Dimensions fixes, non multipliées par le `devicePixelRatio`.
 
-**Overlay de sélection :** la sélection (mono ou multi) n'affiche que sa **bounding box** pointillée (+ contours par objet en multi) — padding 8px. Les anciens handles canvas (move ✛ / duplicate ⧉ / delete ✕) ont été **retirés** au profit de la barre flottante (Phase 3). Déplacement = glisser n'importe où dans la bbox.
+**Overlay de sélection :** la sélection (mono ou multi) affiche sa **bounding box** pointillée (+ contours par objet en multi) — padding 8px — et **4 poignées carrées de coin** (redimensionnement, Phase 5). Les anciens handles canvas d'action (move ✛ / duplicate ⧉ / delete ✕) ont été **retirés** au profit de la barre flottante (Phase 3). Déplacement = glisser n'importe où dans la bbox ; redimensionnement = glisser une poignée de coin.
 
 **Sélection multiple (Phase 1) :** l'Engine porte `_selection: Set<string>` (ids de premier niveau). Getters : `selectedShapeId` (= l'unique id si la sélection en contient un seul, sinon `null` — compat sidebar/Propriétés/handles), `selectedIds`. Méthodes : `highlightShape(id)` (unique), `selectMany(ids)`, `toggleSelection(id)`, `clearSelection()`, `isSelected(id)`, `selectInRect(rect, additive)`, `drawMarquee(rect|null)`. Le marquee (outil select, glisser sur le vide) sélectionne tout ce qui *touche* le rectangle via `pickShapesInRect` (`src/core/selection-pick.ts`, réutilise `intersectsRect`). Rendu : bbox pointillée (sélection unique) ; contour par objet + bbox de groupe (multi). Côté store : `selectedIds` + `selectMany`/`toggleInSelection`/`clearSelection`/`syncSelectionFromEngine`.
 
@@ -174,9 +177,11 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **Groupes (Phase 4) :** `src/shapes/Group.ts` — Composite implémentant `Adaptable`, possède `children: Adaptable[]` et propage `draw`/`translate`/`scale` + agrège `getBounds` (union) / `hitTest` / `intersectsRect` / `getSnap*` (concat). Sérialisé `{type:'group', options, children}` ; `ShapeFactory.fromJSON` reconnaît `type:'group'` et reconstruit récursivement ; ids `group-N` via `ShapeFactory.generateGroupId()`. `Engine.groupSelection()` (≥ 2 éléments → un `Group`, z-order = ordre dans `_shapes`, inséré à la place du 1er sélectionné) / `ungroupSelection()` (remplace le groupe par ses enfants à sa position) — annulables via l'historique `{type:'bulk',...}`. `selectionHasGroup()` pilote le bouton dégrouper. Sélection **premier niveau** : cliquer un enfant sélectionne le groupe. Limites Phase 4 : un groupe est rendu sur la couche de son 1er enfant (`Engine.draw` regroupe par `shape.layer`) ; la gomme ignore les groupes (comme les widgets). Duplication : `Engine._stripIds` retire récursivement les ids (groupe + enfants) et `fromJSON` régénère l'id de groupe absent → pas de collision, clone cliquable.
 
+**Redimensionnement (Phase 5) :** poignées de coin sur la bbox de sélection (mono, multi ou groupe). Helper pur `src/core/selection-scale.ts` : `handleCorners(bounds, pad)` (coins étendus du padding), `resolvePivot(bounds, handle, mode, pad)` (pivot = coin opposé en mode `'corner'`, centre en mode `'center'`), `scaleFactorFrom(pivot, startCorner, mouse)` (= dist(pivot,souris)/dist(pivot,coin), clampé). `Engine.hitSelectionHandle(x,y)` (hit-test 14px écran) ; session `beginSelectionScale(handle, pivotMode)` (capture pivot fixe + coin + facteur=1) / `updateSelectionScale(x,y)` (cumul multiplicatif autour du pivot, applique `shape.scale(delta, pivot)`) / `endSelectionScale()` → entrée d'historique `{type:'scale', ids, factor, pivot}` (undo = `scale(1/factor, pivot)`, exact car pivot fixe). Le **pivot est commutable** (coin opposé / centre) via le store `selectionPivotMode` — pas de raccourci clavier (cible tactile). La barre flottante porte une **section transformation** : sélecteur de mode `redimensionner` (actif) / `rotation` (grisé, reporté en étape dédiée), + toggle de pivot (icônes `pivot-corner`/`pivot-center`), séparé des actions par `.selection-toolbar-sep`. Geste `NoteCanvas` : poignée prioritaire sur le déplacement (coins au bord de la bbox) ; curseurs `nwse-resize`/`nesw-resize`. `scale(factor, pivot)` est déjà implémenté sur toutes les shapes + `Group` (Phase 0/4).
+
 **LocalStorage :** sauvegarde automatique à chaque finalisation de shape (via `_commitCurrentShape`), `moveShape`, `duplicateShape`, `destroyById`. Rollback silencieux si erreur.
 
-**Undo/Redo :** historique typé. `undo()` dépile `_history` et inverse l'entrée (retire la shape pour `'add'` ; restaure `before` pour `'erase'`), puis l'empile sur `_redoStack`. `redo()` fait l'inverse. Toute nouvelle action (`add`, `erase`, `duplicate`) vide `_redoStack`.
+**Undo/Redo :** historique typé (`HistoryEntry` : `add` | `erase` | `bulk` | `move` | `scale`). `undo()` dépile `_history` et inverse l'entrée (retire la shape pour `'add'` ; restaure `before` pour `'erase'` ; `before`/`selBefore` pour `'bulk'` ; translate inverse + re-sélection pour `'move'` ; `scale(1/factor, pivot)` + re-sélection pour `'scale'`), puis l'empile sur `_redoStack`. `redo()` fait l'inverse. Toute nouvelle action vide `_redoStack`.
 
 ---
 
@@ -604,7 +609,7 @@ pointerleave/cancel → onPointerUp
 - `touchstart` ≥ 2 doigts → `engine.cancelDraw()` (laisse passer le pinch-zoom)
 - Curseur réactif : `pointer` sur 1er/dernier point validé pendant un dessin
 - Édition d'un widget existant : double-clic sur la shape ouvre son dialog
-- Select : clic/Shift+clic/marquee + déplacement du lot (glisser dans la bbox) ; actions via la barre flottante
+- Select : clic/Shift+clic/marquee + déplacement du lot (glisser dans la bbox) + redimensionnement (poignées de coin, pivot commutable) ; actions via la barre flottante
 
 **Composable :** `useCanvasTransform` — zoom/pan souris + touch (pinch)
 
