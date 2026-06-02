@@ -6,6 +6,7 @@ import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
 import {ShapeFactory} from '@core/ShapeFactory'
+import type {ZOrderOp} from '@core/z-order'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
 import {usePdfStore} from './usePdfStore'
 import {clearPdfCache, clearPdfThumbnails} from '../services/PdfRenderer'
@@ -278,6 +279,20 @@ export const useNoteStore = defineStore('note', () => {
   /** Bascule le pivot du redimensionnement entre coin opposé et centre. */
   function toggleSelectionPivotMode() {
     selectionPivotMode.value = selectionPivotMode.value === 'corner' ? 'center' : 'corner'
+  }
+
+  /** Réordonne la sélection (z-order) via les boutons de la barre flottante. */
+  function reorderSelection(op: ZOrderOp) {
+    engine.value?.reorderSelection(op)
+    syncSelectionFromEngine()
+    syncFromEngine()
+  }
+
+  /** Applique un nouvel ordre de premier niveau (glisser dans le navigateur). `orderedIds` en ordre de dessin. */
+  function reorderTopLevel(orderedIds: string[]) {
+    engine.value?.reorderTopLevel(orderedIds)
+    syncSelectionFromEngine()
+    syncFromEngine()
   }
 
   /** Met à jour les propriétés d'une forme existante */
@@ -714,6 +729,7 @@ export const useNoteStore = defineStore('note', () => {
     deleteSelection, duplicateSelection,
     selectionHasGroup, groupSelection, ungroupSelection,
     selectionTransformMode, selectionPivotMode, setSelectionTransformMode, toggleSelectionPivotMode,
+    reorderSelection, reorderTopLevel,
     toggleLayerVisibility,
     // Canvas
     backgroundState, title, snapGrid, pageFormat, setPageFormat,
