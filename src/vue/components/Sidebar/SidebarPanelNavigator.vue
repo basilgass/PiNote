@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, ref, onUnmounted} from 'vue'
 import PiIcon from '../PiIcon.vue'
 import {useNoteStore} from '../../../store/useNoteStore'
 import {buildNavigatorRows} from '../../../core/navigator-rows'
+import {moveItem} from '../../../core/z-order'
 
 const store = useNoteStore()
 
@@ -68,6 +69,61 @@ function toggleExpand(id: string) {
   else next.add(id)
   expanded.value = next
 }
+
+// ── Glisser-déposer pointer-based (réordonnancement z-order, premier niveau) ──
+const draggingId = ref<string | null>(null)
+const dropTargetId = ref<string | null>(null)
+const dropBefore = ref(true)
+
+/** Ids de premier niveau en ordre d'AFFICHAGE (haut = premier plan = inverse de _shapes). */
+function topLevelDisplayIds(): string[] {
+  return [...store.shapes].map(s => s.id).reverse()
+}
+
+function onDragHandleDown(id: string, event: PointerEvent) {
+  event.stopPropagation()
+  event.preventDefault()
+  draggingId.value = id
+  dropTargetId.value = id
+  dropBefore.value = true
+  window.addEventListener('pointermove', onDragMove)
+  window.addEventListener('pointerup', onDragEnd)
+}
+
+function onDragMove(event: PointerEvent) {
+  if (!draggingId.value) return
+  const el = document.elementFromPoint(event.clientX, event.clientY)
+  const rowEl = el?.closest('.h-row[data-nav-id]') as HTMLElement | null
+  if (!rowEl || rowEl.dataset.navDepth !== '0') return
+  const id = rowEl.dataset.navId!
+  const rect = rowEl.getBoundingClientRect()
+  dropTargetId.value = id
+  dropBefore.value = event.clientY < rect.top + rect.height / 2
+}
+
+function onDragEnd() {
+  window.removeEventListener('pointermove', onDragMove)
+  window.removeEventListener('pointerup', onDragEnd)
+  const dragId = draggingId.value
+  const targetId = dropTargetId.value
+  draggingId.value = null
+  dropTargetId.value = null
+  if (!dragId || !targetId || dragId === targetId) return
+  // moveItem travaille en ordre d'affichage ; on reconvertit en ordre de dessin (reverse) pour l'Engine.
+  const displayOrder = moveItem(topLevelDisplayIds(), dragId, targetId, dropBefore.value)
+  store.reorderTopLevel([...displayOrder].reverse())
+}
+
+onUnmounted(() => {
+  window.removeEventListener('pointermove', onDragMove)
+  window.removeEventListener('pointerup', onDragEnd)
+})
+
+/** Classe d'indicateur de dépôt pour une ligne donnée. */
+function dropClass(id: string): Record<string, boolean> {
+  if (dropTargetId.value !== id || draggingId.value === null) return {}
+  return {'nav-drop-before': dropBefore.value, 'nav-drop-after': !dropBefore.value}
+}
 </script>
 
 <template>
@@ -82,10 +138,23 @@ function toggleExpand(id: string) {
       v-for="row in rows"
       :key="row.shape.id"
       class="h-row nav-row"
-      :class="{ active: isActive(row), 'nav-child': row.depth === 1, 'nav-group': row.isGroup }"
+      :class="[{ active: isActive(row), 'nav-child': row.depth === 1, 'nav-group': row.isGroup, dragging: draggingId === row.shape.id }, dropClass(row.shape.id)]"
+      :data-nav-id="row.shape.id"
+      :data-nav-depth="row.depth"
       @click="onRowClick(row, $event)"
       @dblclick="onRowDblClick(row)"
     >
+      <!-- Poignée de glissement (réordonnancement z-order, premier niveau uniquement) -->
+      <button
+        v-if="row.depth === 0"
+        class="btn-icon nav-grip"
+        title="Glisser pour réordonner"
+        @pointerdown="onDragHandleDown(row.shape.id, $event)"
+        @click.stop
+      >
+        <PiIcon icon="grip" />
+      </button>
+
       <span
         v-if="row.shape.color && !row.isGroup"
         class="h-color"

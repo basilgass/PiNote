@@ -694,6 +694,15 @@
    Placé après .h-row.active → même spécificité, l'emporte par l'ordre source. */
 .nav-child.active { padding-left: 25px; }
 
+/* Poignée de glissement (réordonnancement z-order). */
+.nav-grip { flex-shrink: 0; cursor: grab; opacity: 0.45; touch-action: none; }
+.nav-grip:hover { opacity: 0.9; }
+.nav-row.dragging { opacity: 0.5; }
+
+/* Indicateur de dépôt : trait au-dessus / en dessous de la ligne cible. */
+.nav-drop-before { box-shadow: inset 0 2px 0 0 var(--pn-primary); }
+.nav-drop-after  { box-shadow: inset 0 -2px 0 0 var(--pn-primary); }
+
 /* SVG icons (PiIcon) inside buttons */
 .btn svg,
 .btn-icon svg,
