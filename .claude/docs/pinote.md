@@ -143,7 +143,7 @@ beginSelectionScale(handle, pivotMode) / updateSelectionScale(x, y) / endSelecti
 
 moveShape(id, dx, dy)        → translate shape + redessine + saveLocal
 duplicateShape(id)           → clone JSON + offset 15px + saveLocal
-destroyById(id)              → supprime de _shapes + saveLocal
+destroyById(id)              → supprime de _shapes + saveLocal ; annulable (entrée 'bulk')
 toggleVisibility(id)         → hidden toggle + redessine
 updateShapeProps(id, patch)  → patch partiel d'une shape + redessine
 
@@ -178,6 +178,8 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 **Groupes (Phase 4) :** `src/shapes/Group.ts` — Composite implémentant `Adaptable`, possède `children: Adaptable[]` et propage `draw`/`translate`/`scale` + agrège `getBounds` (union) / `hitTest` / `intersectsRect` / `getSnap*` (concat). Sérialisé `{type:'group', options, children}` ; `ShapeFactory.fromJSON` reconnaît `type:'group'` et reconstruit récursivement ; ids `group-N` via `ShapeFactory.generateGroupId()`. `Engine.groupSelection()` (≥ 2 éléments → un `Group`, z-order = ordre dans `_shapes`, inséré à la place du 1er sélectionné) / `ungroupSelection()` (remplace le groupe par ses enfants à sa position) — annulables via l'historique `{type:'bulk',...}`. `selectionHasGroup()` pilote le bouton dégrouper. Sélection **premier niveau** : cliquer un enfant sélectionne le groupe. Limites Phase 4 : un groupe est rendu sur la couche de son 1er enfant (`Engine.draw` regroupe par `shape.layer`) ; la gomme ignore les groupes (comme les widgets). Duplication : `Engine._stripIds` retire récursivement les ids (groupe + enfants) et `fromJSON` régénère l'id de groupe absent → pas de collision, clone cliquable.
 
 **Redimensionnement (Phase 5) :** poignées de coin sur la bbox de sélection (mono, multi ou groupe). Helper pur `src/core/selection-scale.ts` : `handleCorners(bounds, pad)` (coins étendus du padding), `resolvePivot(bounds, handle, mode, pad)` (pivot = coin opposé en mode `'corner'`, centre en mode `'center'`), `scaleFactorFrom(pivot, startCorner, mouse)` (= dist(pivot,souris)/dist(pivot,coin), clampé). `Engine.hitSelectionHandle(x,y)` (hit-test 14px écran) ; session `beginSelectionScale(handle, pivotMode)` (capture pivot fixe + coin + facteur=1) / `updateSelectionScale(x,y)` (cumul multiplicatif autour du pivot, applique `shape.scale(delta, pivot)`) / `endSelectionScale()` → entrée d'historique `{type:'scale', ids, factor, pivot}` (undo = `scale(1/factor, pivot)`, exact car pivot fixe). Le **pivot est commutable** (coin opposé / centre) via le store `selectionPivotMode` — pas de raccourci clavier (cible tactile). La barre flottante porte une **section transformation** : sélecteur de mode `redimensionner` (actif) / `rotation` (grisé, reporté en étape dédiée), + toggle de pivot (icônes `pivot-corner`/`pivot-center`), séparé des actions par `.selection-toolbar-sep`. Geste `NoteCanvas` : poignée prioritaire sur le déplacement (coins au bord de la bbox) ; curseurs `nwse-resize`/`nesw-resize`. `scale(factor, pivot)` est déjà implémenté sur toutes les shapes + `Group` (Phase 0/4).
+
+**Panneau Navigation (Phase 6) :** `Sidebar/SidebarPanelNavigator.vue` remplace l'ancien `SidebarPanelHistory.vue` (supprimé). Arbre des éléments de premier niveau via le helper pur `src/core/navigator-rows.ts` (`buildNavigatorRows(shapes, expanded)` → lignes `{shape, depth, isGroup, childCount, parentId}`, ordre inverse, enfants insérés sous les groupes dépliés). État de dépliage local (`expanded: Set<id>`). Sélection **bidirectionnelle** : le panneau lit `store.selectedIds` pour l'état actif (canvas→panneau gratuit), et clique → `store.highlightShape`/`toggleInSelection` (Shift = multi). Sélection **premier niveau** : cliquer un enfant sélectionne son groupe parent. UX : chevron après le titre `Groupe (N)`, **double-clic** sur une ligne de groupe = plier/déplier (timer simple/double clic pour ne pas sélectionner), enfants indentés en lecture seule (pas d'œil/poubelle). Section « Navigation » (classe CSS `.sec-history` conservée). `NoteHistory.vue` autonome = legacy non monté. Boutons undo/redo dans la topbar du sidebar (provisoire).
 
 **LocalStorage :** sauvegarde automatique à chaque finalisation de shape (via `_commitCurrentShape`), `moveShape`, `duplicateShape`, `destroyById`. Rollback silencieux si erreur.
 
@@ -623,7 +625,7 @@ Shell accordéon uniquement (topbar + 4 sections). Chaque section délègue à u
 
 | Panel | Fichier | Contenu |
 |---|---|---|
-| Historique | `Sidebar/SidebarPanelHistory.vue` | Liste des formes + undo/redo (`TOOL_LABEL`) |
+| Navigation | `Sidebar/SidebarPanelNavigator.vue` | Arbre des formes (groupes dépliables), sync sélection bidirectionnelle, œil/suppr (remplace l'ancien `SidebarPanelHistory`) |
 | Canvas | `Sidebar/SidebarPanelCanvas.vue` | Titre, fond, snap, export |
 | Propriétés | `Sidebar/SidebarPanelProperties.vue` | `Sidebar/ShapeProperties` de la shape sélectionnée |
 | Calques | `Sidebar/SidebarPanelLayers.vue` | Visibilité et opacité des calques |

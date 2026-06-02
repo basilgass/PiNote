@@ -150,6 +150,17 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
 - L'ancien `NoteHistory.vue` autonome et la section Historique du sidebar deviennent
   muets / cachés.
 - Les boutons undo/redo restent **provisoirement** dans l'en-tête de ce panneau.
+- **Mise à jour (Étape 6 livrée) :** modèle d'arbre extrait dans le helper pur
+  `src/core/navigator-rows.ts` (`buildNavigatorRows`, testé) ; état de dépliage local
+  (`expanded`). Sélection **premier niveau** : cliquer un enfant sélectionne son groupe parent.
+  `SidebarPanelHistory.vue` **supprimé**. UX affinée : pas de colonne vide à gauche, **chevron
+  placé après** le titre `Groupe (N)`, **double-clic** sur une ligne de groupe = plier/déplier
+  (sans sélectionner, via un timer simple/double clic), enfants nettement plus indentés.
+  Section renommée « Navigation » (classe CSS `.sec-history` conservée comme hook de mise en
+  page). Bug corrigé au passage : `Engine.destroyById` ne poussait **aucune** entrée
+  d'historique → la suppression par ligne n'était pas annulable et corrompait la pile d'undo
+  (symptôme : undo d'un groupe supprimé depuis le panneau restaurait les enfants sans le
+  groupe). Désormais annulable via une entrée `bulk`.
 
 ### 8. Undo / Redo
 
@@ -162,6 +173,9 @@ Nouvelle méthode du contrat : **`scale(factor: number, pivot: Point): void`**, 
   micro-geste). Undo = `scale(1/factor, pivot)` sur chaque id ; redo = `scale(factor, pivot)`.
   Le pivot étant fixe pendant tout le glissé, le cumul du facteur est multiplicatif et
   l'inverse est exact (transformation affine uniforme). Sur le modèle de l'entrée `move`.
+- **Suppression par ligne (étape 6)** : `Engine.destroyById` pousse désormais une entrée
+  `bulk` (auparavant aucune → suppression non annulable, pile d'undo corrompue). Cohérent avec
+  `deleteSelection`.
 
 ## Découpage en étapes testables sur le build preview
 
@@ -171,7 +185,7 @@ pour l'étape 0).
 > **Ordre révisé (2026-06-01)** : la « couleur commune » a été déplacée en fin de chantier
 > (après le z-order). Elle n'a aucune dépendance amont et profite d'arriver après les groupes
 > et le panneau Navigation (foyer naturel pour une édition de propriétés multi/groupe). Les
-> étapes 0-4 sont **livrées et mergées dans `main`**.
+> étapes 0-6 sont **livrées et mergées dans `main`**.
 
 | # | Étape | Critère de test |
 |---|---|---|
@@ -180,8 +194,8 @@ pour l'étape 0).
 | 2 | ✅ **Déplacement de la sélection** (translate du lot) + bbox overlay | preview : déplacer plusieurs objets d'un coup |
 | 3 | ✅ **Barre flottante** : supprimer + dupliquer la sélection (handles canvas retirés) | preview : supprimer / dupliquer le lot |
 | 4 | ✅ **Grouper / Dégrouper** (`Group` + sérialisation + undo) ; boutons grouper/dégrouper dans la barre | preview : grouper, déplacer en bloc, dégrouper, recharger (persistance) |
-| 5 | **Redimensionnement** (poignées de coin → `scale` ; toggle de pivot coin opposé/centre ; sélecteur de mode resize/rotation avec rotation grisée ; undo `scale`) | preview : redimensionner le lot, centré et par coin opposé |
-| 6 | **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
+| 5 | ✅ **Redimensionnement** (poignées de coin → `scale` ; toggle de pivot coin opposé/centre ; sélecteur de mode resize/rotation avec rotation grisée ; undo `scale`) | preview : redimensionner le lot, centré et par coin opposé |
+| 6 | ✅ **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
 | 7 | **Drag-drop z-order** + entrer/sortir d'un groupe ; boutons réordonner dans la barre | preview : réordonner |
 | 8 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
 | 9 | *(nettoyage)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
