@@ -58,6 +58,22 @@ const pivotTitle = computed(() =>
 
     <span class="selection-toolbar-sep" />
 
+    <!-- Section z-order -->
+    <button class="btn" title="Premier plan" @click="store.reorderSelection('front')">
+      <PiIcon icon="z-front" />
+    </button>
+    <button class="btn" title="Avancer" @click="store.reorderSelection('forward')">
+      <PiIcon icon="z-forward" />
+    </button>
+    <button class="btn" title="Reculer" @click="store.reorderSelection('backward')">
+      <PiIcon icon="z-backward" />
+    </button>
+    <button class="btn" title="Arrière-plan" @click="store.reorderSelection('back')">
+      <PiIcon icon="z-back" />
+    </button>
+
+    <span class="selection-toolbar-sep" />
+
     <!-- Section actions -->
     <button
       v-if="store.selectedIds.length >= 2"
