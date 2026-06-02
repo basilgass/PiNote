@@ -134,6 +134,14 @@ export const ICONS: Record<string, IconDef> = {
     viewBox: '0 0 24 24',
     content: '<rect x="3" y="3" width="9" height="9" rx="1.5" fill="currentColor"/><rect x="13" y="13" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   },
+  'pivot-corner': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="20" cy="20" r="2.8" fill="currentColor"/>',
+  },
+  'pivot-center': {
+    viewBox: '0 0 24 24',
+    content: '<rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/>',
+  },
   'circle': {
     viewBox: '0 0 512 512',
     content: '<path d="M464 256a208 208 0 1 0 -416 0 208 208 0 1 0 416 0zM0 256a256 256 0 1 1 512 0 256 256 0 1 1 -512 0z"/>',
