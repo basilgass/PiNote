@@ -2,6 +2,8 @@
 import {useNoteStore} from '../../store/useNoteStore'
 import WidthSelector from './controls/WidthSelector.vue'
 import LayerSelector from './controls/LayerSelector.vue'
+import ToolOptions from './ToolOptions.vue'
+import {hasToolOptions} from '@core/tool-options'
 import type {LayerName} from '../../types'
 
 const store = useNoteStore()
@@ -35,5 +37,6 @@ function onLayer(v: LayerName | null | undefined) {
 				@update:model-value="onLayer"
 			/>
 		</div>
+		<ToolOptions v-if="hasToolOptions(store.tool.tool)" />
 	</div>
 </template>
