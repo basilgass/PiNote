@@ -20,8 +20,8 @@ Navigation) — en réutilisant les composants existants et en comblant le gap z
 |---|---|
 | Deux registres | **Entrées d'action** (icône + libellé, clic = agit) et **entrées dépliables / sections** (libellé + chevron) |
 | Actions Fichier en haut | **Nouveau document · Ouvrir… · Enregistrer · Exporter ▾ · Zoom ▾** |
-| Exporter | **Déplié en ligne** : PNG · A4 auto · A4 ↕ · A4 ↔ |
-| Zoom | **Déplié en ligne**, réutilise `ZoomControls` (slider %, −/+, Tout afficher, 100 %, formats A4) — couvre le cas PC non tactile |
+| Exporter | **Déplié, un item par ligne** : PNG · A4 auto · A4 portrait · A4 paysage. A4 portrait/paysage portent un **œil** d'aperçu de page (toggle `setPageFormat`) |
+| Zoom | **Déplié en ligne**, réutilise `ZoomControls` (slider %, −/+, Tout afficher, 100 %) — couvre le cas PC non tactile. **Le format de page (A4) quitte le zoom** : c'est un guide visuel, exposé via l'œil d'Exporter |
 | Sections | **Document** (réglages document) · **Calques** (tiroir dédié) · **Navigation** (arbre) |
 | Calques | **Tiroir de premier niveau** (pas dans Document) — toggle fréquent en présentation |
 
@@ -33,8 +33,11 @@ PiNote                                    ✕
 📄  Nouveau document            (action, confirme)
 📂  Ouvrir…                     (action, charge .json)
 💾  Enregistrer                 (action, sauve .json)
-⤓   Exporter           ▾   →   PNG · A4 auto · A4 ↕ · A4 ↔
-🔍  Zoom               ▾   →   ZoomControls (slider %, −/+, Tout afficher, 100 %, A4 ↕/↔)
+⤓   Exporter           ▾   →   PNG
+                                A4 auto
+                                A4 portrait        👁  (aperçu page)
+                                A4 paysage         👁  (aperçu page)
+🔍  Zoom               ▾   →   ZoomControls (slider %, −/+, Tout afficher, 100 %)
 ──────────────────────────────────────────
 ▸  Document   →  Pages (+ Nouvelle · Pages…) · Titre · Fond · Snap · PDF
 ──────────────────────────────────────────
@@ -52,8 +55,8 @@ actions déplacées depuis `SidebarPanelCanvas` :
 - **Nouveau document** : `confirm()` puis `store.newDocument()`.
 - **Ouvrir…** : input fichier caché `.json` → `store.importJSON(file)`.
 - **Enregistrer** : `store.exportJSON()`.
-- **Exporter** (déplié) : `store.exportPNG('screen' | 'a4-auto' | 'a4-portrait' | 'a4-landscape')`.
-- **Zoom** (déplié) : `<ZoomControls />`.
+- **Exporter** (déplié, un item par ligne) : `store.exportPNG('screen' | 'a4-auto' | 'a4-portrait' | 'a4-landscape')`. Les lignes A4 portrait/paysage portent un bouton **œil** (`eye`/`eye-slash`) qui bascule l'aperçu de page via `store.setPageFormat('a4-portrait' | 'a4-landscape')` ; l'œil n'exporte pas et ne ferme pas le tiroir. PNG et A4 auto n'ont pas d'aperçu (`pageFormat` ne couvre que portrait/landscape).
+- **Zoom** (déplié) : `<ZoomControls />`. La rangée « Format de page » est **retirée** de `ZoomControls` (le guide A4 passe sous l'œil d'Exporter).
 
 État local : `openExport`, `openZoom` (dépliables) ; `openDocument`, `openLayers`,
 `openNavigator` (sections). **Fermeture du tiroir** après une action *terminale* (Nouveau,
@@ -85,7 +88,7 @@ Vérification en preview (comme phases 1/3/4).
 
 ## Hors-scope
 
-- Modification du contenu de `ZoomControls`, `PagesDialog`, des panneaux Calques/Navigation.
+- **Déplacer la « fausse page » A4 (guide d'aperçu) sur le canvas pour cadrer la zone exportée** — l'aperçu est pour l'instant figé (recadrage automatique de la vue) ; le déplacement manuel de la zone A4 est une évolution future.
 - Persistance de l'état déplié/replié du menu.
 - Nouveaux formats d'export ou de fichier.
 - Nettoyage du code mort résiduel (phase 5).

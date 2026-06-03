@@ -69,10 +69,34 @@ function exportPNG(format: 'screen' | 'a4-auto' | 'a4-portrait' | 'a4-landscape'
 				<span class="chevron" :class="{ open: openExport }"><PiIcon icon="chevron-right" /></span>
 			</button>
 			<div v-show="openExport" class="menu-export">
-				<button class="btn btn-sm" @click="exportPNG('screen')">PNG</button>
-				<button class="btn btn-sm" @click="exportPNG('a4-auto')">A4 auto</button>
-				<button class="btn btn-sm" @click="exportPNG('a4-portrait')">A4 ↕</button>
-				<button class="btn btn-sm" @click="exportPNG('a4-landscape')">A4 ↔</button>
+				<div class="menu-export-row">
+					<button class="pn-menu-item menu-export-item" @click="exportPNG('screen')"><span>PNG</span></button>
+				</div>
+				<div class="menu-export-row">
+					<button class="pn-menu-item menu-export-item" @click="exportPNG('a4-auto')"><span>A4 auto</span></button>
+				</div>
+				<div class="menu-export-row">
+					<button class="pn-menu-item menu-export-item" @click="exportPNG('a4-portrait')"><span>A4 portrait</span></button>
+					<button
+						class="menu-eye"
+						:class="{ active: store.pageFormat === 'a4-portrait' }"
+						title="Afficher / cacher l'aperçu de page A4 portrait"
+						@click="store.setPageFormat('a4-portrait')"
+					>
+						<PiIcon :icon="store.pageFormat === 'a4-portrait' ? 'eye' : 'eye-slash'" />
+					</button>
+				</div>
+				<div class="menu-export-row">
+					<button class="pn-menu-item menu-export-item" @click="exportPNG('a4-landscape')"><span>A4 paysage</span></button>
+					<button
+						class="menu-eye"
+						:class="{ active: store.pageFormat === 'a4-landscape' }"
+						title="Afficher / cacher l'aperçu de page A4 paysage"
+						@click="store.setPageFormat('a4-landscape')"
+					>
+						<PiIcon :icon="store.pageFormat === 'a4-landscape' ? 'eye' : 'eye-slash'" />
+					</button>
+				</div>
 			</div>
 		</div>
 
