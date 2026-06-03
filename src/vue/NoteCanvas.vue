@@ -203,6 +203,7 @@ function toCanvasCoords(event: PointerEvent): { x: number; y: number } {
 
 function onPointerDown(event: PointerEvent) {
   dbg(`DOWN pid=${event.pointerId} type=${event.pointerType} w×h=${event.width}×${event.height} prim=${event.isPrimary} btn=${event.button} shift=${event.shiftKey}`)
+  if (store.toolSettingsOpen) store.toolSettingsOpen = false
   // DEV (uniquement quand le HUD de debug est actif) : Shift+souris simule une paume.
   if (debugEnabled && event.shiftKey && event.pointerType === 'mouse') {
     _forcedPalmIds.add(event.pointerId)
