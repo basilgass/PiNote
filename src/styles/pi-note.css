@@ -251,8 +251,8 @@
 
 /* Pastilles */
 .nt-chip {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border: 1px solid var(--pn-border);
   background: var(--pn-bg);
   border-radius: 8px;
@@ -298,24 +298,103 @@
   line-height: 1;
 }
 
-/* Bouton formes scindé : face principale (ToolSelector) + caret ▾ */
+/* Bouton formes scindé : face principale + caret ▾ soudés, séparés d'un seul trait */
 .nt-shape-split {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
   flex-shrink: 0;
 }
+/* Dock : hauteur unique pour TOUS les contrôles, en border-box (la valeur déclarée = la valeur rendue,
+   bordure incluse). Une seule source : 36px. tool-button sans padding pour coller à l'icon-wrapper. */
+.note-tools .tool-button,
+.note-tools .icon-wrapper,
+.note-tools .nt-chip,
+.note-tools .nt-tab {
+  box-sizing: border-box;
+  height: 36px;
+}
+.note-tools .tool-button { padding: 0; }
+.nt-shape-split .icon-wrapper {
+  border-radius: 8px 0 0 8px;
+  border-right: none;
+}
 .nt-shape-caret {
-  width: 20px;
+  width: 22px;
+  border-radius: 0 8px 8px 0;
 }
 .nt-shape-caret svg { width: 12px; height: 12px; }
 
-/* Grille du sélecteur de formes (popover ▾) */
-.nt-shape-grid {
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 220px;
+/* Forme active : l'état sélectionné couvre le bouton entier (face + caret), trait de séparation conservé */
+.nt-shape-split.active .icon-wrapper {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
 }
+.nt-shape-split.active .nt-shape-caret {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
+  color: var(--pn-primary);
+}
+
+/* Sélecteur de formes (popover ▾) : liste verticale, une forme par ligne + modes inline */
+.nt-shape-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 230px;
+}
+.nt-shape-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nt-shape-pick {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--pn-text);
+  font-size: 14px;
+  text-align: left;
+}
+.nt-shape-pick svg { width: 18px; height: 18px; color: var(--pn-text-muted); fill: currentColor; }
+.nt-shape-pick:hover { background: var(--pn-bg-hover); }
+.nt-shape-pick.active {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
+  color: var(--pn-primary);
+}
+.nt-shape-pick.active svg { color: var(--pn-primary); fill: var(--pn-primary); }
+
+.nt-shape-modes {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.nt-shape-mode {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--pn-border);
+  border-radius: 8px;
+  background: var(--pn-bg);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pn-text-muted);
+}
+.nt-shape-mode svg { width: 16px; height: 16px; fill: currentColor; }
+.nt-shape-mode:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
+.nt-shape-mode.active {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
+  color: var(--pn-primary);
+}
+.nt-shape-mode.active svg { color: var(--pn-primary); fill: var(--pn-primary); }
 
 /* Pastilles désactivées (annuler / rétablir sans historique) */
 .nt-chip:disabled {
@@ -448,11 +527,18 @@
   .nt-tab svg   { width: 18px; height: 18px; }
   .nt-tab       { padding: 6px 10px; }
 
-  .nt-chip { width: 40px; height: 40px; border-radius: 10px; }
+  /* Mobile : même hauteur unique (40px, cible tactile) pour tous les contrôles du dock */
+  .note-tools .tool-button,
+  .note-tools .icon-wrapper,
+  .note-tools .nt-chip,
+  .note-tools .nt-tab {
+    height: 40px;
+  }
+  .note-tools .icon-wrapper,
+  .note-tools .nt-chip { width: 40px; border-radius: 10px; }
+  .nt-shape-caret { width: 26px; }
   .nt-chip svg { width: 16px; height: 16px; }
   .nt-chip-color-dot { width: 22px; height: 22px; }
-
-  .note-tools .icon-wrapper { width: 40px; height: 40px; border-radius: 10px; }
   .note-tools .tool-button svg { width: 18px; height: 18px; }
   .nt-tools-divider { height: 32px; }
 

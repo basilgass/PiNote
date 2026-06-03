@@ -132,6 +132,19 @@ export const useNoteStore = defineStore('note', () => {
     toolSelectCount.value++
   }
 
+  /**
+   * Sélectionne une forme avec un mode précis (sans cycler), pour le sélecteur de formes du dock.
+   * Si la forme est déjà active, applique seulement le mode ; sinon elle devient active avec ce mode.
+   */
+  function setToolMode(toolType: ToolType, modeId: string) {
+    tool.toolModes = {...tool.toolModes, [toolType]: modeId}
+    if (tool.tool !== toolType) {
+      selectTool(toolType)
+    } else {
+      toolSelectCount.value++
+    }
+  }
+
   /** Met à jour la largeur de l'outil courant et la mémorise */
   function setToolWidth(width: number) {
     tool.width = width
@@ -724,7 +737,7 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth, setToolColor,
-    lastShapeTool,
+    lastShapeTool, setToolMode,
     primaryColor, activeColorSlot, setActiveColorSlot,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
