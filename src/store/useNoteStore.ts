@@ -6,6 +6,7 @@ import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
 import {ShapeFactory} from '@core/ShapeFactory'
+import {isShapeTool} from '@core/dock-tools'
 import type {ZOrderOp} from '@core/z-order'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
 import {usePdfStore} from './usePdfStore'
@@ -99,8 +100,12 @@ export const useNoteStore = defineStore('note', () => {
   /** Couleur globale partagée entre tous les outils (slot 'global') */
   const primaryColor = ref<string>(_cfg.defaults.colors.global)
 
+  /** Dernière forme géométrique choisie ; réactivée d'un tap par le bouton formes scindé du dock. */
+  const lastShapeTool = ref<ToolType>('line')
+
   /** Change l'outil actif et restaure sa mémoire couleur/largeur */
   function selectTool(newTool: ToolType) {
+    if (isShapeTool(newTool)) lastShapeTool.value = newTool
     if (newTool === tool.tool) {
       const modes = ShapeFactory.getModes(newTool)
       if (modes.length > 1) {
@@ -719,6 +724,7 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth, setToolColor,
+    lastShapeTool,
     primaryColor, activeColorSlot, setActiveColorSlot,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
