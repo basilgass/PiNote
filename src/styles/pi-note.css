@@ -1983,3 +1983,23 @@
   cursor: pointer;
   padding: 0;
 }
+
+/* === Panneau de réglages de l'outil (re-tap, en tête du dock) === */
+.tool-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--pn-border);
+}
+.ts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ts-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pn-text-muted);
+}
