@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import {ref, watch} from 'vue'
+import {ref} from 'vue'
 import SidebarPanelNavigator from './SidebarPanelNavigator.vue'
 import SidebarPanelCanvas from './SidebarPanelCanvas.vue'
-import SidebarPanelProperties from './SidebarPanelProperties.vue'
 import SidebarPanelLayers from './SidebarPanelLayers.vue'
 import PiIcon from '../PiIcon.vue'
 import {useNoteStore} from "../../../store/useNoteStore"
@@ -10,22 +9,15 @@ import {useNoteStore} from "../../../store/useNoteStore"
 const store = useNoteStore()
 
 const openNavigator = ref(false)
-const openCanvas  = ref(false)
-const openProps   = ref(false)
-const openLayers  = ref(false)
-
-// Ouvre automatiquement le panel Propriétés quand une shape est sélectionnée
-watch(() => store.selectedShapeId, (id) => {
-  if (id) openProps.value = true
-})
+const openLayers    = ref(false)
+const openDocument  = ref(false)
 </script>
 
 <template>
 	<div class="sidebar">
-		<!-- Topbar ──────────────────────────────────────── -->
+		<!-- Topbar -->
 		<div class="sidebar-topbar">
 			<span class="sidebar-title">PiNote</span>
-
 			<div class="sidebar-topbar-panel">
 				<button
 					class="close-btn"
@@ -37,67 +29,33 @@ watch(() => store.selectedShapeId, (id) => {
 			</div>
 		</div>
 
-		<!-- 1. Navigation ───────────────────────────────── -->
+		<!-- 1. Navigation -->
 		<div class="sec sec-history">
 			<div class="sec-header-row">
-				<button
-					class="sec-header-btn"
-					@click="openNavigator = !openNavigator"
-				>
+				<button class="sec-header-btn" @click="openNavigator = !openNavigator">
 					<span class="sec-title">Navigation</span>
-					<span
-						class="chevron"
-						:class="{ open: openNavigator }"
-					><PiIcon icon="chevron-right" /></span>
+					<span class="chevron" :class="{ open: openNavigator }"><PiIcon icon="chevron-right" /></span>
 				</button>
 			</div>
 			<sidebar-panel-navigator v-show="openNavigator" />
 		</div>
 
-		<!-- 2. Canvas ───────────────────────────────────── -->
+		<!-- 2. Calques -->
 		<div class="sec">
-			<button
-				class="sec-header"
-				@click="openCanvas = !openCanvas"
-			>
-				<span class="sec-title">Canvas</span>
-				<span
-					class="chevron"
-					:class="{ open: openCanvas }"
-				><PiIcon icon="chevron-right" /></span>
-			</button>
-			<sidebar-panel-canvas v-show="openCanvas" />
-		</div>
-
-		<!-- 3. Calques ─────────────────────────────────── -->
-		<div class="sec">
-			<button
-				class="sec-header"
-				@click="openLayers = !openLayers"
-			>
+			<button class="sec-header" @click="openLayers = !openLayers">
 				<span class="sec-title">Calques</span>
-				<span
-					class="chevron"
-					:class="{ open: openLayers }"
-				><PiIcon icon="chevron-right" /></span>
+				<span class="chevron" :class="{ open: openLayers }"><PiIcon icon="chevron-right" /></span>
 			</button>
 			<sidebar-panel-layers v-show="openLayers" />
 		</div>
 
-		<!-- 4. Propriétés ───────────────────────────────── -->
-		<div class="sec sec-props">
-			<button
-				class="sec-header"
-				@click="openProps = !openProps"
-			>
-				<span class="sec-title">Propriétés</span>
-				<span
-					class="chevron"
-					:class="{ open: openProps }"
-				><PiIcon icon="chevron-right" /></span>
+		<!-- 3. Document -->
+		<div class="sec">
+			<button class="sec-header" @click="openDocument = !openDocument">
+				<span class="sec-title">Document</span>
+				<span class="chevron" :class="{ open: openDocument }"><PiIcon icon="chevron-right" /></span>
 			</button>
-			<sidebar-panel-properties v-show="openProps" />
+			<sidebar-panel-canvas v-show="openDocument" />
 		</div>
 	</div>
 </template>
-
