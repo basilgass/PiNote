@@ -760,40 +760,6 @@ defineExpose({engine})
 		<!-- Barre d'outils -->
 		<note-tools />
 
-		<!-- Mini panel quand sidebar fermé -->
-		<transition name="mini">
-			<div
-				v-if="!store.sidebarOpen"
-				class="mini-panel"
-			>
-				<div class="mini-panel-row">
-					<button
-						class="btn"
-						:disabled="!store.canUndo"
-						title="Annuler"
-						@click="store.undo()"
-					>
-						<PiIcon icon="rotate-left" />
-					</button>
-					<button
-						class="btn"
-						:disabled="!store.canRedo"
-						title="Rétablir"
-						@click="store.redo()"
-					>
-						<PiIcon icon="rotate-right" />
-					</button>
-				</div>
-				<button
-					class="btn mini-open"
-					title="Ouvrir le panneau"
-					@click="store.sidebarOpen = true"
-				>
-					<PiIcon icon="chevron-left" />
-				</button>
-			</div>
-		</transition>
-
 		<!-- Sidebar -->
 		<div
 			class="sidebar-wrapper"

@@ -27,25 +27,6 @@ watch(() => store.selectedShapeId, (id) => {
 			<span class="sidebar-title">PiNote</span>
 
 			<div class="sidebar-topbar-panel">
-				<div class="undo-redo">
-					<button
-						class="btn"
-						:disabled="!store.canUndo"
-						title="Annuler"
-						@click="store.undo()"
-					>
-						<PiIcon icon="rotate-left" />
-					</button>
-					<button
-						class="btn"
-						:disabled="!store.canRedo"
-						title="Rétablir"
-						@click="store.redo()"
-					>
-						<PiIcon icon="rotate-right" />
-					</button>
-				</div>
-
 				<button
 					class="close-btn"
 					title="Fermer le panneau"
