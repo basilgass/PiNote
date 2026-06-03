@@ -5,8 +5,7 @@ import type {Adaptable, ShapePatch} from '../shapes/Adaptable'
 import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
-import {ShapeFactory} from '@core/ShapeFactory'
-import {isShapeTool} from '@core/dock-tools'
+import {isShapeTool, toolHasSettings} from '@core/dock-tools'
 import {pushRecentColor} from '@core/recent-colors'
 import type {ZOrderOp} from '@core/z-order'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
@@ -127,20 +126,19 @@ export const useNoteStore = defineStore('note', () => {
   /** Dernière forme géométrique choisie ; réactivée d'un tap par le bouton formes scindé du dock. */
   const lastShapeTool = ref<ToolType>('line')
 
+  /** Panneau de réglages de l'outil (épaisseur / calque), ouvert par re-tap de l'outil actif. */
+  const toolSettingsOpen = ref(false)
+
   /** Change l'outil actif et restaure sa mémoire couleur/largeur */
   function selectTool(newTool: ToolType) {
     if (isShapeTool(newTool)) lastShapeTool.value = newTool
     if (newTool === tool.tool) {
-      const modes = ShapeFactory.getModes(newTool)
-      if (modes.length > 1) {
-        const cur = tool.toolModes[newTool] ?? modes[0].id
-        const idx = modes.findIndex(m => m.id === cur)
-        tool.toolModes = { ...tool.toolModes, [newTool]: modes[(idx + 1) % modes.length].id }
-        toolSelectCount.value++
-        return
-      }
+      // Re-tap de l'outil actif : bascule le panneau de réglages (épaisseur / calque).
+      if (toolHasSettings(newTool)) toolSettingsOpen.value = !toolSettingsOpen.value
+      return
     }
 
+    toolSettingsOpen.value = false   // changement d'outil : referme le panneau
     toolMemory[tool.tool].width = tool.width
 
     tool.tool = newTool
@@ -758,7 +756,7 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
-    lastShapeTool, setToolMode,
+    lastShapeTool, setToolMode, toolSettingsOpen,
     currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
