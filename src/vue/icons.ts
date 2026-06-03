@@ -223,4 +223,16 @@ export const ICONS: Record<string, IconDef> = {
     viewBox: '0 0 24 24',
     content: '<rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1" opacity="0.4"/><line x1="12" y1="3" x2="12" y2="21" stroke="currentColor" stroke-width="1" opacity="0.4"/><path d="M5 17 Q8 9 12 12 Q16 15 19 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
   },
+  'bg-grid': {
+    viewBox: '0 0 24 24',
+    content: '<g stroke="currentColor" stroke-width="1.6" fill="none"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></g>',
+  },
+  'bg-hex': {
+    viewBox: '0 0 24 24',
+    content: '<path d="M8 4h8l4 8-4 8H8l-4-8z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/>',
+  },
+  'bg-line': {
+    viewBox: '0 0 24 24',
+    content: '<g stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></g>',
+  },
 }

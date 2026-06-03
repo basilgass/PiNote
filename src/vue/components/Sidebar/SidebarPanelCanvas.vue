@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref, watch, watchEffect} from 'vue'
 import PagesDialog from '../PagesDialog.vue'
+import PiIcon from '../PiIcon.vue'
 import {usePdfStore} from "../../../store/usePdfStore"
 import {BackgroundMode} from "../../../types"
 import {getConfig} from "../../../config/PiNoteConfig"
@@ -36,16 +37,13 @@ function detachPdf() {
   store.setPdfReference(currentPage.value.id, undefined, undefined)
   pdfStore.clearReference()
 }
+
 // ── Pages ────────────────────────────────────────────────────────────────────
 const showPagesDialog = ref(false)
 
-const BG_LABEL: Record<BackgroundMode, string> = {
-  none: 'blanc', ruled: 'réglé', grid: 'grille', hex: 'hex',
-}
-
 const COLOR_PRESETS = getConfig().colorPresets
 
-// Copie locale du snap pour éviter de déclencher le store à chaque frappe
+// ── Snap (sous-option de la grille) ──────────────────────────────────────────
 const snapEnabled = ref(store.snapGrid.enabled)
 const snapSize    = ref(store.snapGrid.size)
 
@@ -59,41 +57,24 @@ function toggleSnapGrid() {
   store.setSnapGrid({ enabled: snapEnabled.value, size: snapSize.value })
 }
 
-function onSnapSizeInput(value: number) {
-  snapSize.value = value
-  store.setSnapGrid({ enabled: snapEnabled.value, size: snapSize.value })
-}
-
+// ── Fond ──────────────────────────────────────────────────────────────────────
 function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'ruled' | 'hex') {
   store.setBackground({ ...store.backgroundState, [section]: { ...store.backgroundState[section], ...patch } })
+}
+
+/** Active un fond ; recliquer le fond actif le retire (retour à 'none'). Quitter la grille coupe le snap. */
+function toggleBg(mode: BackgroundMode) {
+  const next = store.backgroundState.mode === mode ? 'none' : mode
+  store.setBackground({ ...store.backgroundState, mode: next })
+  if (next !== 'grid' && store.snapGrid.enabled) {
+    store.setSnapGrid({ enabled: false, size: store.snapGrid.size })
+  }
 }
 </script>
 
 <template>
 	<div class="canvas-body">
-		<!-- Pages -->
-		<div class="canvas-field pages-header">
-			<button
-				class="btn btn-sm"
-				@click="store.createPage()"
-			>
-				+ Nouvelle
-			</button>
-			<button
-				class="btn btn-sm"
-				title="Gérer toutes les pages"
-				@click="showPagesDialog = true"
-			>
-				Pages…
-			</button>
-		</div>
-
-		<PagesDialog
-			:open="showPagesDialog"
-			@close="showPagesDialog = false"
-		/>
-
-		<!-- Titre du canvas -->
+		<!-- Titre -->
 		<div class="canvas-field">
 			<span class="sec-label">Titre</span>
 			<input
@@ -105,24 +86,87 @@ function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'rule
 			>
 		</div>
 
-		<!-- Mode de fond -->
+		<!-- Actions page -->
+		<button class="pn-menu-item" @click="store.createPage()"><span>+ Nouvelle page</span></button>
+		<button
+			class="pn-menu-item"
+			:disabled="pdfStore.isRendering"
+			@click="pdfFileInput?.click()"
+		>
+			<span>{{ pdfStore.isRendering ? 'Importation du PDF…' : '+ Importer un PDF' }}</span>
+		</button>
+		<input
+			ref="pdfFileInput"
+			type="file"
+			accept="application/pdf"
+			style="display:none"
+			@change="onPdfImport"
+		>
+		<button class="pn-menu-item" @click="showPagesDialog = true"><span>Pages…</span></button>
+
+		<PagesDialog
+			:open="showPagesDialog"
+			@close="showPagesDialog = false"
+		/>
+
+		<!-- PDF attaché (contextuel) -->
+		<div
+			v-if="currentPage?.pdfId"
+			class="canvas-field"
+		>
+			<span class="sec-label">PDF</span>
+			<span
+				class="opt-val"
+				style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"
+			>
+				{{ pdfNames[currentPage.pdfId] ?? currentPage.pdfId }}
+				<template v-if="currentPage.pdfPageIndex !== undefined">(p.&nbsp;{{ currentPage.pdfPageIndex + 1 }})</template>
+			</span>
+			<button
+				class="btn btn-sm btn-danger"
+				title="Détacher le PDF de cette page"
+				@click="detachPdf"
+			>
+				Détacher
+			</button>
+		</div>
+
+		<!-- Fond : 3 toggles (grille / hex / lignes) -->
 		<div class="canvas-field">
 			<span class="sec-label">Fond</span>
-			<div class="bg-grid">
+			<div class="bg-modes">
 				<button
-					v-for="m in (['none', 'ruled', 'grid', 'hex'] as BackgroundMode[])"
-					:key="m"
-					class="btn btn-sm btn-opt"
-					:class="{ 'btn-active': store.backgroundState.mode === m }"
-					@click="store.setBackground({ ...store.backgroundState, mode: m })"
+					class="bg-mode-btn"
+					:class="{ active: store.backgroundState.mode === 'grid' }"
+					title="Grille"
+					@click="toggleBg('grid')"
 				>
-					{{ BG_LABEL[m] }}
+					<PiIcon icon="bg-grid" />
+				</button>
+				<button
+					class="bg-mode-btn"
+					:class="{ active: store.backgroundState.mode === 'hex' }"
+					title="Hexagones"
+					@click="toggleBg('hex')"
+				>
+					<PiIcon icon="bg-hex" />
+				</button>
+				<button
+					class="bg-mode-btn"
+					:class="{ active: store.backgroundState.mode === 'ruled' }"
+					title="Lignes"
+					@click="toggleBg('ruled')"
+				>
+					<PiIcon icon="bg-line" />
 				</button>
 			</div>
 		</div>
 
-		<!-- Options grille -->
-		<template v-if="store.backgroundState.mode === 'grid'">
+		<!-- Sous-options de la grille -->
+		<div
+			v-if="store.backgroundState.mode === 'grid'"
+			class="bg-sub"
+		>
 			<div class="canvas-field">
 				<span class="sec-label">Cellule</span>
 				<input
@@ -169,10 +213,24 @@ function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'rule
 					>
 				</div>
 			</div>
-		</template>
+			<div class="canvas-field">
+				<span class="sec-label">Snap</span>
+				<button
+					class="btn btn-sm btn-opt snap-toggle"
+					:class="{ 'btn-active': snapEnabled }"
+					title="Aimanter à la grille"
+					@click="toggleSnapGrid"
+				>
+					Aimanter
+				</button>
+			</div>
+		</div>
 
-		<!-- Options réglé -->
-		<template v-if="store.backgroundState.mode === 'ruled'">
+		<!-- Sous-options des lignes -->
+		<div
+			v-else-if="store.backgroundState.mode === 'ruled'"
+			class="bg-sub"
+		>
 			<div class="canvas-field">
 				<span class="sec-label">Lignes</span>
 				<input
@@ -219,10 +277,13 @@ function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'rule
 					>
 				</div>
 			</div>
-		</template>
+		</div>
 
-		<!-- Options hex -->
-		<template v-if="store.backgroundState.mode === 'hex'">
+		<!-- Sous-options hexagones -->
+		<div
+			v-else-if="store.backgroundState.mode === 'hex'"
+			class="bg-sub"
+		>
 			<div class="canvas-field">
 				<span class="sec-label">Orient.</span>
 				<div class="origin-row">
@@ -288,90 +349,6 @@ function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'rule
 					>
 				</div>
 			</div>
-		</template>
-
-		<!-- Référence PDF -->
-		<div class="canvas-field pages-header">
-			<span class="sec-label">PDF</span>
-			<div style="display:flex;gap:4px;flex-wrap:wrap">
-				<button
-					class="btn btn-sm"
-					:disabled="pdfStore.isRendering"
-					title="Importer un PDF et créer une page par feuille"
-					@click="pdfFileInput?.click()"
-				>
-					{{ pdfStore.isRendering ? 'Chargement…' : 'Importer' }}
-				</button>
-				<button
-					v-if="currentPage?.pdfId"
-					class="btn btn-sm btn-danger"
-					title="Détacher le PDF de cette page"
-					@click="detachPdf"
-				>
-					Détacher
-				</button>
-			</div>
-			<input
-				ref="pdfFileInput"
-				type="file"
-				accept="application/pdf"
-				style="display:none"
-				@change="onPdfImport"
-			>
 		</div>
-		<div
-			v-if="currentPage?.pdfId"
-			class="canvas-field"
-		>
-			<span class="sec-label">Fichier</span>
-			<span
-				class="opt-val"
-				style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-			>
-				{{ pdfNames[currentPage.pdfId] ?? currentPage.pdfId }}
-				<template v-if="currentPage.pdfPageIndex !== undefined">
-					(p.&nbsp;{{ currentPage.pdfPageIndex + 1 }})
-				</template>
-			</span>
-		</div>
-
-		<!-- Snap grille -->
-		<div class="canvas-field">
-			<span class="sec-label">Snap</span>
-			<button
-				class="btn btn-sm btn-opt snap-toggle"
-				:class="{ 'btn-active': snapEnabled }"
-				@click="toggleSnapGrid"
-			>
-				Grille
-			</button>
-			<span
-				v-if="store.backgroundState.mode === 'grid'"
-				class="opt-val linked-label"
-			>lié</span>
-		</div>
-		<template v-if="snapEnabled && store.backgroundState.mode !== 'grid'">
-			<div class="canvas-field">
-				<span class="sec-label">Pas</span>
-				<input
-					type="range"
-					min="10"
-					max="200"
-					step="5"
-					class="opt-slider"
-					:value="snapSize"
-					@input="onSnapSizeInput(+($event.target as HTMLInputElement).value)"
-				>
-				<span class="opt-val">{{ snapSize }}px</span>
-			</div>
-		</template>
-		<template v-if="snapEnabled && store.backgroundState.mode === 'grid'">
-			<div class="canvas-field">
-				<span class="sec-label">Pas</span>
-				<span class="opt-val linked-size">{{ snapSize }}px (fond)</span>
-			</div>
-		</template>
-
 	</div>
 </template>
-
