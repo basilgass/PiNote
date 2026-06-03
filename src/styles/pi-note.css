@@ -150,18 +150,28 @@
 .note-canvas.cursor-grabbing { cursor: grabbing; }
 
 .sidebar-wrapper {
-  width: 220px;
-  flex-shrink: 0;
+  position: absolute;
+  top: 0;
+  right: 0;
   height: 100%;
+  width: 220px;
+  z-index: 1100;
   overflow: hidden;
-  transition: width 0.25s ease;
+  transform: translateX(0);
+  transition: transform 0.25s ease;
   border-left: 1px solid var(--pn-border);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.05);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
 }
 .sidebar-wrapper.closed {
-  width: 0;
-  border-left: none;
+  transform: translateX(100%);
   box-shadow: none;
+}
+
+.sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(0, 0, 0, 0.28);
 }
 
 .mini-panel {

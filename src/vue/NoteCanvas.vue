@@ -770,7 +770,12 @@ defineExpose({engine})
 		<!-- Barre d'outils -->
 		<note-tools />
 
-		<!-- Sidebar -->
+		<!-- Tiroir latéral (menu ⋮) -->
+		<div
+			v-if="store.sidebarOpen"
+			class="sidebar-backdrop"
+			@click="store.sidebarOpen = false"
+		/>
 		<div
 			class="sidebar-wrapper"
 			:class="{ closed: !store.sidebarOpen }"

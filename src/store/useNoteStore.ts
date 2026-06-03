@@ -719,7 +719,7 @@ export const useNoteStore = defineStore('note', () => {
 
   // ── UI ───────────────────────────────────────────────────────────────────
 
-  const sidebarOpen = ref(true)
+  const sidebarOpen = ref(false)
 
   // ── Pointer classification (observation seule) ───────────────────────────
 
