@@ -298,6 +298,35 @@
   line-height: 1;
 }
 
+/* Bouton formes scindé : face principale (ToolSelector) + caret ▾ */
+.nt-shape-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.nt-shape-caret {
+  width: 20px;
+}
+.nt-shape-caret svg { width: 12px; height: 12px; }
+
+/* Grille du sélecteur de formes (popover ▾) */
+.nt-shape-grid {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 220px;
+}
+
+/* Pastilles désactivées (annuler / rétablir sans historique) */
+.nt-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.nt-chip:disabled:hover {
+  background: var(--pn-bg);
+  border-color: var(--pn-border);
+}
+
 /* Toggle fit/reset (desktop uniquement) */
 .nt-chip-fit-large { display: inline-flex; }
 
