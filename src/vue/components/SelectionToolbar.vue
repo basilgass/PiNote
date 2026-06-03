@@ -3,6 +3,7 @@ import {computed, ref} from 'vue'
 import {useNoteStore} from '../../store/useNoteStore'
 import PiIcon from './PiIcon.vue'
 import Popover from './Popover.vue'
+import ColorPalette from './ColorPalette.vue'
 
 const store = useNoteStore()
 
@@ -29,6 +30,13 @@ const pivotTitle = computed(() =>
 
 // Menu (bottom-sheet) : actions secondaires, extensible.
 const menuOpen = ref(false)
+const paletteOpen = ref(false)
+
+/** Ouvre la palette de couleur de la sélection (ferme le menu). */
+function openPalette() {
+  menuOpen.value = false
+  paletteOpen.value = true
+}
 
 /** Exécute une action de menu puis ferme le menu. */
 function run(fn: () => void) {
@@ -110,14 +118,20 @@ function run(fn: () => void) {
         <PiIcon icon="ungroup" /><span>Dégrouper</span>
       </button>
 
-      <!-- Couleur commune : emplacement réservé (étape 8) -->
+      <!-- Couleur de la sélection : palette complète (recolore via store.setColor) -->
       <button
         class="pn-menu-item"
-        disabled
-        title="Bientôt disponible"
+        @click="openPalette()"
       >
-        <PiIcon icon="palette" /><span>Couleur commune <em>(à venir)</em></span>
+        <PiIcon icon="palette" /><span>Couleur de la sélection</span>
       </button>
+    </Popover>
+
+    <Popover
+      v-model="paletteOpen"
+      title="Couleur de la sélection"
+    >
+      <ColorPalette @picked="paletteOpen = false" />
     </Popover>
   </div>
 </template>

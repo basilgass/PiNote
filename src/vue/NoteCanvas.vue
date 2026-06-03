@@ -163,6 +163,8 @@ function resolveToolForPointer(pointerId: number): { tool: ToolType; width: numb
 function startNewShape(pointerId: number) {
   if (!engine.value) return
   const resolved = resolveToolForPointer(pointerId)
+  const opts = store.toolOptionsMemory[resolved.tool]
+  engine.value.bezier = opts.bezier
   engine.value.beginDraw({
     layer: store.tool.layer,
     color: store.tool.color ?? 'black',
@@ -172,6 +174,13 @@ function startNewShape(pointerId: number) {
     x: 0,
     y: 0,
     toolMode: store.tool.toolModes[resolved.tool],
+    arrowStart: opts.arrowStart,
+    arrowEnd: opts.arrowEnd,
+    arrowStyle: opts.arrowStyle,
+    lineStyle: opts.lineStyle,
+    fill: opts.fill,
+    fillOpacity: opts.fillOpacity,
+    sector: opts.sector,
   })
 }
 
@@ -203,6 +212,7 @@ function toCanvasCoords(event: PointerEvent): { x: number; y: number } {
 
 function onPointerDown(event: PointerEvent) {
   dbg(`DOWN pid=${event.pointerId} type=${event.pointerType} w×h=${event.width}×${event.height} prim=${event.isPrimary} btn=${event.button} shift=${event.shiftKey}`)
+  if (store.toolSettingsOpen) store.toolSettingsOpen = false
   // DEV (uniquement quand le HUD de debug est actif) : Shift+souris simule une paume.
   if (debugEnabled && event.shiftKey && event.pointerType === 'mouse') {
     _forcedPalmIds.add(event.pointerId)
@@ -593,11 +603,6 @@ function onDblClick(event: MouseEvent) {
 
 // ── Watchers ─────────────────────────────────────────────────────────────────
 
-// Bezier : propagé directement à l'engine
-watch(() => store.tool.bezier, (val) => {
-  if (engine.value) engine.value.bezier = val
-})
-
 // Annule un dessin en cours si l'utilisateur change de mode
 watch(() => store.tool.toolModes, () => {
   if (engine.value?.currentShape) engine.value.cancelDraw()
@@ -660,7 +665,6 @@ onMounted(() => {
 
   // Initialise l'engine avec les props
   engine.value = new Engine(canvasEl.value, props.background)
-  engine.value.bezier = store.tool.bezier
   engine.value.snapGridEnabled = props.snapGridEnabled
   engine.value.snapGridSize = props.snapGridSize
 
@@ -760,41 +764,12 @@ defineExpose({engine})
 		<!-- Barre d'outils -->
 		<note-tools />
 
-		<!-- Mini panel quand sidebar fermé -->
-		<transition name="mini">
-			<div
-				v-if="!store.sidebarOpen"
-				class="mini-panel"
-			>
-				<div class="mini-panel-row">
-					<button
-						class="btn"
-						:disabled="!store.canUndo"
-						title="Annuler"
-						@click="store.undo()"
-					>
-						<PiIcon icon="rotate-left" />
-					</button>
-					<button
-						class="btn"
-						:disabled="!store.canRedo"
-						title="Rétablir"
-						@click="store.redo()"
-					>
-						<PiIcon icon="rotate-right" />
-					</button>
-				</div>
-				<button
-					class="btn mini-open"
-					title="Ouvrir le panneau"
-					@click="store.sidebarOpen = true"
-				>
-					<PiIcon icon="chevron-left" />
-				</button>
-			</div>
-		</transition>
-
-		<!-- Sidebar -->
+		<!-- Tiroir latéral (menu ⋮) -->
+		<div
+			v-if="store.sidebarOpen"
+			class="sidebar-backdrop"
+			@click="store.sidebarOpen = false"
+		/>
 		<div
 			class="sidebar-wrapper"
 			:class="{ closed: !store.sidebarOpen }"

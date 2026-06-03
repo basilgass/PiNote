@@ -63,6 +63,7 @@ type HistoryEntry =
     | { type: 'bulk'; before: Adaptable[]; after: Adaptable[]; selBefore: string[]; selAfter: string[] }
     | { type: 'move'; ids: string[]; dx: number; dy: number }
     | { type: 'scale'; ids: string[]; factor: number; pivot: Point }
+    | { type: 'recolor'; changes: { shape: Adaptable; before: string; after: string }[]; ids: string[] }
 
 export class Engine {
     public bezier = false // toggle global
@@ -945,6 +946,33 @@ export class Engine {
         this._safeSave()
     }
 
+    /**
+     * Applique une couleur à toute la sélection, récursivement dans les groupes
+     * (seules les feuilles se dessinent). Annulable. No-op si rien ne change.
+     */
+    setSelectionColor(color: string): void {
+        if (this._selection.size === 0) return
+        const leaves: Adaptable[] = []
+        const collect = (s: Adaptable) => {
+            if (s instanceof Group) s.children.forEach(collect)
+            else leaves.push(s)
+        }
+        for (const id of this._selection) {
+            const shape = this._shapes.find(s => s.id === id)
+            if (shape) collect(shape)
+        }
+        const changes = leaves
+            .filter(s => s.color !== color)
+            .map(s => ({shape: s, before: s.color, after: color}))
+        if (changes.length === 0) return
+        for (const c of changes) c.shape.color = color
+        this._history.push({type: 'recolor', changes, ids: [...this._selection]})
+        this._redoStack = []
+        this.draw()
+        this._drawSelectionOverlay()
+        this._safeSave()
+    }
+
     resetState() {
         this._shapes = []
         this._history = []
@@ -1179,6 +1207,9 @@ export class Engine {
                 if (shape) shape.scale(inv, entry.pivot)
             }
             this._selection = new Set(entry.ids)
+        } else if (entry.type === 'recolor') {
+            for (const c of entry.changes) c.shape.color = c.before
+            this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.before.slice()
             // élague les ids sélectionnés qui ne font plus partie de _shapes
@@ -1211,6 +1242,9 @@ export class Engine {
                 const shape = this._shapes.find(s => s.id === id)
                 if (shape) shape.scale(entry.factor, entry.pivot)
             }
+            this._selection = new Set(entry.ids)
+        } else if (entry.type === 'recolor') {
+            for (const c of entry.changes) c.shape.color = c.after
             this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.after.slice()

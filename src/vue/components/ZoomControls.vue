@@ -65,27 +65,5 @@ function onSlider(e: Event) {
 				<span>100 %</span>
 			</button>
 		</div>
-
-		<!-- Format de page -->
-		<div class="zoom-format-row">
-			<button
-				class="btn"
-				:class="{ 'btn-active': store.pageFormat === 'a4-portrait' }"
-				title="A4 portrait"
-				@click="store.setPageFormat('a4-portrait')"
-			>
-				<PiIcon icon="page-portrait" />
-				<span>A4 portrait</span>
-			</button>
-			<button
-				class="btn"
-				:class="{ 'btn-active': store.pageFormat === 'a4-landscape' }"
-				title="A4 paysage"
-				@click="store.setPageFormat('a4-landscape')"
-			>
-				<PiIcon icon="page-landscape" />
-				<span>A4 paysage</span>
-			</button>
-		</div>
 	</div>
 </template>

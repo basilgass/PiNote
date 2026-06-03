@@ -1,11 +1,13 @@
 import {defineStore} from 'pinia'
-import {reactive, ref, shallowRef} from 'vue'
+import {reactive, ref, shallowRef, watch} from 'vue'
 import type {Engine} from '@core/Engine'
 import type {Adaptable, ShapePatch} from '../shapes/Adaptable'
 import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
-import {ShapeFactory} from '@core/ShapeFactory'
+import {isShapeTool, toolHasSettings} from '@core/dock-tools'
+import {pushRecentColor} from '@core/recent-colors'
+import {defaultToolOptions, type ToolOptions} from '@core/tool-options'
 import type {ZOrderOp} from '@core/z-order'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
 import {usePdfStore} from './usePdfStore'
@@ -23,6 +25,23 @@ export interface PageEntry {
 const INDEX_KEY = 'pi_note_index'
 const CURRENT_KEY = 'pi_note_current'
 const COUNTER_KEY = 'pi_note_page_counter'
+const COLORS_KEY = 'pi_note_colors'
+const RECENT_MAX = 8
+
+/** Charge les préférences couleur globales (hors page). Tolère un stockage absent/corrompu. */
+function _loadColors(fallback: string): { current: string; recent: string[] } {
+  try {
+    const raw = localStorage.getItem(COLORS_KEY)
+    if (raw) {
+      const p = JSON.parse(raw)
+      if (typeof p?.current === 'string') {
+        const recent = Array.isArray(p?.recent) ? p.recent.filter((c: unknown) => typeof c === 'string') : []
+        return {current: p.current, recent}
+      }
+    }
+  } catch { /* prefs invalides → défaut */ }
+  return {current: fallback, recent: []}
+}
 
 function _nextPageNum(): number {
   const n = parseInt(localStorage.getItem(COUNTER_KEY) ?? '0', 10) + 1
@@ -69,62 +88,83 @@ export const useNoteStore = defineStore('note', () => {
     tool: _cfg.defaults.tool,
     width: _cfg.defaults.width,
     color: _defaultToolColor,
-    bezier: _cfg.defaults.bezier,
     toolModes: {},
   })
 
   /** Mémoire couleur/largeur par outil, pour restaurer la config au changement d'outil */
   const toolMemory = reactive<ToolMemory>({
-    pen:         { color: _defaultToolColor, width: _cfg.defaults.width },
-    highlighter: { color: '#eab308', width: 12 },
-    eraser:      { color: '', width: 2 },
-    move:        { color: '', width: 0 },
-    select:      { color: '', width: 0 },
-    line:        { color: _defaultToolColor, width: 2 },
-    segment:     { color: _defaultToolColor, width: 2 },
-    vector:      { color: _defaultToolColor, width: 2 },
-    circle:      { color: _defaultToolColor, width: 2 },
-    rectangle:   { color: _defaultToolColor, width: 2 },
-    polygon:     { color: _defaultToolColor, width: 2 },
-    arc:         { color: _defaultToolColor, width: 2 },
-    text:        { color: _defaultToolColor, width: 24 },
-    graph:       { color: '#333333', width: 2 },
+    pen:         { width: _cfg.defaults.width },
+    highlighter: { width: 12 },
+    eraser:      { width: 2 },
+    move:        { width: 0 },
+    select:      { width: 0 },
+    line:        { width: 2 },
+    segment:     { width: 2 },
+    vector:      { width: 2 },
+    circle:      { width: 2 },
+    rectangle:   { width: 2 },
+    polygon:     { width: 2 },
+    arc:         { width: 2 },
+    text:        { width: 24 },
+    graph:       { width: 2 },
   })
+
+  /** Options de tracé mémorisées par outil (style trait, flèches, lissage, remplissage, secteur). */
+  const toolOptionsMemory = reactive(
+    Object.fromEntries(
+      (Object.keys(toolMemory) as ToolType[]).map(t => [t, defaultToolOptions(t)])
+    ) as Record<ToolType, ToolOptions>
+  )
 
   const toolSelectCount = ref(0)
 
-  /** Slot de couleur actif : 'global' (primaryColor partagé) ou 'dynamic' (toolMemory[tool].color) */
-  type ColorSlot = 'global' | 'dynamic'
-  const activeColorSlot = ref<ColorSlot>('dynamic')
-  /** Couleur globale partagée entre tous les outils (slot 'global') */
-  const primaryColor = ref<string>(_cfg.defaults.colors.global)
+  /** Couleur unique partagée par tous les outils (remplace primaryColor + le slot dynamique). */
+  const _initColors = _loadColors(_cfg.defaults.colors.global)
+  const currentColor = ref<string>(_initColors.current)
+  /** Couleurs récemment choisies (plafonnées), pour la palette. Persistées globalement. */
+  const recentColors = ref<string[]>(_initColors.recent)
+  tool.color = currentColor.value
+
+  // Persistance globale des préférences couleur (indépendante de la page courante).
+  watch([currentColor, recentColors], () => {
+    localStorage.setItem(COLORS_KEY, JSON.stringify({current: currentColor.value, recent: recentColors.value}))
+  })
+
+  /** Dernière forme géométrique choisie ; réactivée d'un tap par le bouton formes scindé du dock. */
+  const lastShapeTool = ref<ToolType>('line')
+
+  /** Panneau de réglages de l'outil (épaisseur / calque), ouvert par re-tap de l'outil actif. */
+  const toolSettingsOpen = ref(false)
 
   /** Change l'outil actif et restaure sa mémoire couleur/largeur */
   function selectTool(newTool: ToolType) {
+    if (isShapeTool(newTool)) lastShapeTool.value = newTool
     if (newTool === tool.tool) {
-      const modes = ShapeFactory.getModes(newTool)
-      if (modes.length > 1) {
-        const cur = tool.toolModes[newTool] ?? modes[0].id
-        const idx = modes.findIndex(m => m.id === cur)
-        tool.toolModes = { ...tool.toolModes, [newTool]: modes[(idx + 1) % modes.length].id }
-        toolSelectCount.value++
-        return
-      }
+      // Re-tap de l'outil actif : bascule le panneau de réglages (épaisseur / calque).
+      if (toolHasSettings(newTool)) toolSettingsOpen.value = !toolSettingsOpen.value
+      return
     }
 
-    // On ne mémorise tool.color → toolMemory que si on était sur le slot dynamic ;
-    // sinon tool.color venait de primaryColor et n'a pas à polluer toolMemory.
-    if (activeColorSlot.value === 'dynamic') {
-      toolMemory[tool.tool].color = tool.color
-    }
+    toolSettingsOpen.value = false   // changement d'outil : referme le panneau
     toolMemory[tool.tool].width = tool.width
 
     tool.tool = newTool
-    tool.color = activeColorSlot.value === 'global'
-      ? primaryColor.value
-      : toolMemory[newTool].color
+    tool.color = currentColor.value     // couleur unique partagée
     tool.width = toolMemory[newTool].width
     toolSelectCount.value++
+  }
+
+  /**
+   * Sélectionne une forme avec un mode précis (sans cycler), pour le sélecteur de formes du dock.
+   * Si la forme est déjà active, applique seulement le mode ; sinon elle devient active avec ce mode.
+   */
+  function setToolMode(toolType: ToolType, modeId: string) {
+    tool.toolModes = {...tool.toolModes, [toolType]: modeId}
+    if (tool.tool !== toolType) {
+      selectTool(toolType)
+    } else {
+      toolSelectCount.value++
+    }
   }
 
   /** Met à jour la largeur de l'outil courant et la mémorise */
@@ -133,22 +173,26 @@ export const useNoteStore = defineStore('note', () => {
     toolMemory[tool.tool].width = width
   }
 
-  /** Met à jour la couleur du slot actif (et de tool.color). La gomme ne mémorise jamais. */
-  function setToolColor(color: string) {
-    tool.color = color
-    if (tool.tool === 'eraser') return
-    if (activeColorSlot.value === 'global') {
-      primaryColor.value = color
-    } else {
-      toolMemory[tool.tool].color = color
-    }
+  /** Recolore la sélection (annulable) via l'Engine, puis resynchronise. */
+  function setSelectionColor(color: string) {
+    engine.value?.setSelectionColor(color)
+    syncFromEngine()
+    refreshSelectionBounds()
   }
 
-  /** Bascule sur un slot de couleur : active la couleur correspondante pour l'outil courant. */
-  function setActiveColorSlot(slot: ColorSlot) {
-    activeColorSlot.value = slot
-    if (tool.tool === 'eraser') return
-    tool.color = slot === 'global' ? primaryColor.value : toolMemory[tool.tool].color
+  /**
+   * Point d'entrée unique de choix de couleur (ruban / palette).
+   * Sélection active → recolore la sélection ; sinon → couleur de dessin courante.
+   * Dans les deux cas, alimente les récents.
+   */
+  function setColor(color: string) {
+    if (selectedIds.value.length > 0) {
+      setSelectionColor(color)
+    } else {
+      currentColor.value = color
+      tool.color = color
+    }
+    recentColors.value = pushRecentColor(recentColors.value, color, RECENT_MAX)
   }
 
   // ── Formes et sélection ──────────────────────────────────────────────────
@@ -674,7 +718,7 @@ export const useNoteStore = defineStore('note', () => {
 
   // ── UI ───────────────────────────────────────────────────────────────────
 
-  const sidebarOpen = ref(true)
+  const sidebarOpen = ref(false)
 
   // ── Pointer classification (observation seule) ───────────────────────────
 
@@ -704,22 +748,14 @@ export const useNoteStore = defineStore('note', () => {
   /** Zoom absolu vers une échelle cible (1 = 100 %). */
   function setZoom(scale: number) { _zoom.value?.zoomTo(scale) }
 
-  /**
-   * Bouton toggle (mode large) : si le zoom est ~100 %, recadre tout le contenu (fitView) ;
-   * sinon réinitialise la vue à 100 % (resetView).
-   */
-  function toggleFitReset() {
-    if (Math.abs(viewScale.value - 1) < 0.01) fitView()
-    else resetView()
-  }
-
   // ────────────────────────────────────────────────────────────────────────
   return {
     // Engine
     engine, registerZoom,
     // Outil
-    tool, toolMemory, toolSelectCount, selectTool, setToolWidth, setToolColor,
-    primaryColor, activeColorSlot, setActiveColorSlot,
+    tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
+    lastShapeTool, setToolMode, toolSettingsOpen, toolOptionsMemory,
+    currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
     syncFromEngine, syncSelectionFromEngine, undo, redo,
@@ -743,7 +779,7 @@ export const useNoteStore = defineStore('note', () => {
     // UI
     sidebarOpen,
     // Zoom / vue
-    zoomIn, zoomOut, resetView, fitView, viewScale, viewX, viewY, setZoom, toggleFitReset,
+    zoomIn, zoomOut, resetView, fitView, viewScale, viewX, viewY, setZoom,
     // Pointer classification
     pointerClassifier, pointerSnapshot, palmDetectionEnabled, setPalmDetectionEnabled,
   }

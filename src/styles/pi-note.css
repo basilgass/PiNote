@@ -150,46 +150,96 @@
 .note-canvas.cursor-grabbing { cursor: grabbing; }
 
 .sidebar-wrapper {
-  width: 220px;
-  flex-shrink: 0;
+  position: absolute;
+  top: 0;
+  right: 0;
   height: 100%;
+  width: 220px;
+  z-index: 1100;
   overflow: hidden;
-  transition: width 0.25s ease;
+  transform: translateX(0);
+  transition: transform 0.25s ease;
   border-left: 1px solid var(--pn-border);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.05);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
 }
 .sidebar-wrapper.closed {
-  width: 0;
-  border-left: none;
+  transform: translateX(100%);
   box-shadow: none;
 }
 
-.mini-panel {
+.sidebar-backdrop {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 100;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+/* Menu (tiroir) : séparateur de groupe + rangée d'export */
+.menu-sep {
+  height: 1px;
+  background: var(--pn-border);
+  margin: 6px 8px;
+}
+.menu-export {
   display: flex;
-  gap: 20px;
-  background: var(--pn-bg);
+  flex-direction: column;
+}
+.menu-export-row {
+  display: flex;
+  align-items: center;
+}
+.menu-export-item {
+  flex: 1;
+  padding-left: 24px;
+}
+.menu-eye {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  margin-right: 6px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  color: var(--pn-text-faint);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.menu-eye:hover { background: var(--pn-bg-hover); }
+.menu-eye.active { color: var(--pn-primary); }
+.menu-eye svg { width: 16px; height: 16px; }
+
+/* Document — fond : toggles icônes + sous-options dépendantes */
+.bg-modes { display: flex; gap: 6px; }
+.bg-mode-btn {
+  width: 40px;
+  height: 36px;
   border: 1px solid var(--pn-border);
   border-radius: 8px;
-  padding: 4px 5px;
-  box-shadow: var(--pn-shadow-md);
+  background: var(--pn-bg);
+  color: var(--pn-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-
-.mini-panel-row {
+.bg-mode-btn:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
+.bg-mode-btn.active {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
+  color: var(--pn-primary);
+}
+.bg-mode-btn svg { width: 20px; height: 20px; }
+/* Sous-options dépendantes du fond : indent + filet à gauche */
+.bg-sub {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 12px;
+  margin: 4px 0 4px 4px;
+  border-left: 2px solid var(--pn-border);
 }
-
-.mini-open { font-size: 17px !important; line-height: 1; padding: 2px 7px !important; }
-
-.mini-enter-active, .mini-leave-active { transition: opacity 0.15s, transform 0.15s; }
-.mini-enter-from,   .mini-leave-to    { opacity: 0; transform: translateX(8px); }
-
-.mini-zoom-enter-active, .mini-zoom-leave-active { transition: opacity 0.15s, transform 0.15s; }
-.mini-zoom-enter-from,   .mini-zoom-leave-to    { opacity: 0; transform: translateX(8px); }
 
 /* ---- NoteTools -------------------------------------------- */
 
@@ -214,9 +264,6 @@
   align-items: center;
   gap: 6px;
 }
-.nt-row-tools { justify-content: center; gap: 4px; }
-.nt-spacer    { flex: 1; min-width: 8px; }
-
 .nt-tools-divider {
   width: 1px;
   height: 28px;
@@ -251,8 +298,8 @@
 
 /* Pastilles */
 .nt-chip {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border: 1px solid var(--pn-border);
   background: var(--pn-bg);
   border-radius: 8px;
@@ -268,107 +315,112 @@
 .nt-chip:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
 .nt-chip svg   { width: 14px; height: 14px; }
 
-.nt-chip-color.active {
-  border-color: var(--pn-text, #111);
-  box-shadow: inset 0 0 0 1px var(--pn-text, #111);
-}
-
-.nt-chip-color-dot {
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  border: 1px solid rgba(0,0,0,0.15);
-}
-.nt-chip-width-dot {
-  background: var(--pn-text);
-  border-radius: 50%;
-  min-width: 2px; min-height: 2px;
-}
-.nt-chip-layer {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pn-text);
-}
-.nt-chip-trash:hover {
-  color: var(--pn-danger);
-  background: var(--pn-danger-light);
-  border-color: transparent;
-}
-.nt-chip-more {
-  font-size: 16px;
-  line-height: 1;
-}
-
-/* Toggle fit/reset (desktop uniquement) */
-.nt-chip-fit-large { display: inline-flex; }
-
-/* Popover : contenu spécifique */
-.nt-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.nt-confirm-msg {
-  margin: 0;
-  color: var(--pn-text);
-  font-size: 13px;
-}
-.nt-confirm-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.nt-more-tools {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-.nt-more-tools .btn { padding: 8px 10px; text-transform: capitalize; }
-
-.nt-layer-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.nt-layer-item {
-  display: flex;
+/* Bouton formes scindé : face principale + caret ▾ soudés, séparés d'un seul trait */
+.nt-shape-split {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--pn-text);
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  flex-shrink: 0;
 }
-.nt-layer-item:hover { background: var(--pn-bg-hover); }
-.nt-layer-item.active {
-  background: var(--pn-primary-light);
+/* Dock : hauteur unique pour TOUS les contrôles, en border-box (la valeur déclarée = la valeur rendue,
+   bordure incluse). Une seule source : 36px. tool-button sans padding pour coller à l'icon-wrapper. */
+.note-tools .tool-button,
+.note-tools .icon-wrapper,
+.note-tools .nt-chip,
+.note-tools .nt-tab {
+  box-sizing: border-box;
+  height: 36px;
+}
+.note-tools .tool-button { padding: 0; }
+.nt-shape-split .icon-wrapper {
+  border-radius: 8px 0 0 8px;
+  border-right: none;
+}
+.nt-shape-caret {
+  width: 22px;
+  border-radius: 0 8px 8px 0;
+}
+.nt-shape-caret svg { width: 12px; height: 12px; }
+
+/* Forme active : l'état sélectionné couvre le bouton entier (face + caret), trait de séparation conservé */
+.nt-shape-split.active .icon-wrapper {
   border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
+}
+.nt-shape-split.active .nt-shape-caret {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
   color: var(--pn-primary);
 }
-.nt-layer-letter {
+
+/* Sélecteur de formes (popover ▾) : liste verticale, une forme par ligne + modes inline */
+.nt-shape-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 230px;
+}
+.nt-shape-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nt-shape-pick {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--pn-text);
+  font-size: 14px;
+  text-align: left;
+}
+.nt-shape-pick svg { width: 18px; height: 18px; color: var(--pn-text-muted); fill: currentColor; }
+.nt-shape-pick:hover { background: var(--pn-bg-hover); }
+.nt-shape-pick.active {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
+  color: var(--pn-primary);
+}
+.nt-shape-pick.active svg { color: var(--pn-primary); fill: var(--pn-primary); }
+
+.nt-shape-modes {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.nt-shape-mode {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--pn-border);
+  border-radius: 8px;
+  background: var(--pn-bg);
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--pn-bg-subtle);
-  font-weight: 700;
-  font-size: 13px;
-  flex-shrink: 0;
+  color: var(--pn-text-muted);
 }
-.nt-layer-item.active .nt-layer-letter {
-  background: var(--pn-bg);
+.nt-shape-mode svg { width: 16px; height: 16px; fill: currentColor; }
+.nt-shape-mode:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
+.nt-shape-mode.active {
+  border-color: var(--pn-primary);
+  background: var(--pn-primary-bg);
   color: var(--pn-primary);
 }
-.nt-layer-label {
-  font-size: 13px;
-  line-height: 1.2;
+.nt-shape-mode.active svg { color: var(--pn-primary); fill: var(--pn-primary); }
+
+/* Pastilles désactivées (annuler / rétablir sans historique) */
+.nt-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.nt-chip:disabled:hover {
+  background: var(--pn-bg);
+  border-color: var(--pn-border);
 }
 
 /* Centre de mise en page (contenu du popover ZoomControls) */
@@ -397,14 +449,12 @@
   color: var(--pn-text);
 }
 
-.zoom-actions-row,
-.zoom-format-row {
+.zoom-actions-row {
   display: flex;
   gap: 8px;
 }
 
-.zoom-actions-row .btn,
-.zoom-format-row .btn {
+.zoom-actions-row .btn {
   flex: 1;
   display: inline-flex;
   align-items: center;
@@ -419,15 +469,19 @@
   .nt-tab svg   { width: 18px; height: 18px; }
   .nt-tab       { padding: 6px 10px; }
 
-  .nt-chip { width: 40px; height: 40px; border-radius: 10px; }
+  /* Mobile : même hauteur unique (40px, cible tactile) pour tous les contrôles du dock */
+  .note-tools .tool-button,
+  .note-tools .icon-wrapper,
+  .note-tools .nt-chip,
+  .note-tools .nt-tab {
+    height: 40px;
+  }
+  .note-tools .icon-wrapper,
+  .note-tools .nt-chip { width: 40px; border-radius: 10px; }
+  .nt-shape-caret { width: 26px; }
   .nt-chip svg { width: 16px; height: 16px; }
-  .nt-chip-color-dot { width: 22px; height: 22px; }
-
-  .note-tools .icon-wrapper { width: 40px; height: 40px; border-radius: 10px; }
   .note-tools .tool-button svg { width: 18px; height: 18px; }
   .nt-tools-divider { height: 32px; }
-
-  .nt-chip-fit-large { display: none; }
 
   .note-tools {
     left: 8px;
@@ -588,7 +642,6 @@
 
 .sec         { flex-shrink: 0; border-bottom: 1px solid var(--pn-border-light); }
 .sec-history { max-height: 33vh; display: flex; flex-direction: column; min-height: 0; }
-.sec-props   { flex: 1; display: flex; flex-direction: column; min-height: 0; border-bottom: none; }
 .sec-zoom    { flex-shrink: 0; border-top: 1px solid var(--pn-border-light); padding: 6px 12px 8px; }
 
 .sec-header {
@@ -707,12 +760,10 @@
 .btn svg,
 .btn-icon svg,
 .close-btn svg,
-.mini-open svg,
 .sec-header svg,
 .sec-header-btn svg,
 .nh-icon-btn svg,
-.nh-delete svg,
-.sp-toggle svg {
+.nh-delete svg {
   width: 1em;
   height: 1em;
   vertical-align: -0.125em;
@@ -784,47 +835,14 @@
 .linked-label { font-size: 10px; color: var(--pn-primary); opacity: 0.8; flex-shrink: 0; }
 .linked-size  { font-size: 11px; color: var(--pn-primary); opacity: 0.8; }
 
-.export-field { flex-wrap: wrap; gap: 4px !important; }
-
-/* ---- SidebarPanelProperties ------------------------------- */
-
-.props-body { overflow-y: auto; flex: 1; min-height: 0; }
-
 /* ---- SidebarPanelZoom ------------------------------------- */
 
 .zoom-row { display: flex; gap: 4px; width: 100%; }
 .zoom-row .btn { flex: 1; font-size: 14px; padding: 4px 2px; }
 
-/* ---- ShapeProperties -------------------------------------- */
-
-.sp-root { font-size: 13px; user-select: none; }
-.sp-body { padding: 8px 0; }
-.sp-root section { padding: 4px 12px; }
-
-.sp-divider { height: 1px; background: var(--pn-border-light); margin: 4px 0; }
-.sp-label {
-  font-size: 11px;
-  color: var(--pn-text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 5px;
-}
-.sp-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 12px;
-}
-.sp-row .sp-label { margin-bottom: 0; }
-.sp-row-gap { display: flex; gap: 6px; }
-
 /* Modificateur pour les boutons toggle (padding plus large) */
 .btn-toggle { padding: 3px 10px; color: var(--pn-text-muted); }
 .btn-toggle:hover:not(:disabled) { border-color: #d1d5db; }
-
-.sp-opacity-row { display: flex; align-items: center; gap: 8px; }
-.sp-slider      { flex: 1; accent-color: var(--pn-primary); }
-.sp-opacity-val { font-size: 11px; color: var(--pn-text-muted); min-width: 30px; text-align: right; }
 
 /* ---- ToolHint --------------------------------------------- */
 
@@ -1029,10 +1047,6 @@
 }
 
 /* === PAGES (multi-session) =========================================== */
-
-.pages-header {
-  justify-content: space-between;
-}
 
 .pages-list {
   display: flex;
@@ -1814,3 +1828,120 @@
   margin: 2px 2px;
   background: var(--pn-border);
 }
+
+/* === Ruban de couleur : 6 swatches (5 base + custom) collés au-dessus du dock === */
+.color-ribbon {
+  display: flex;
+  align-items: stretch;
+  height: 18px;
+  gap: 3px;
+}
+.cr-seg {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+/* Segment actif : se soulève au-dessus du ruban + ombre portée pour le repérer d'un coup d'œil */
+.cr-seg.active {
+  transform: translateY(-22%);
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+}
+/* Segment custom sans couleur enregistrée : arc-en-ciel pour signaler « couleur personnalisée » */
+.cr-custom-empty {
+  background: conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444);
+}
+/* Bouton demi-largeur ouvrant la palette complète */
+.cr-more {
+  flex: 0.5;
+  min-width: 0;
+  border: 1px solid var(--pn-border);
+  border-radius: 4px;
+  background: var(--pn-bg);
+  cursor: pointer;
+  color: var(--pn-text-muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+}
+.cr-more:hover { background: var(--pn-bg-hover); }
+
+/* === Palette couleur réutilisable (ruban « + » et barre flottante) === */
+.color-palette { display: flex; flex-direction: column; gap: 12px; }
+.cp-recents { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-recent {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  padding: 0;
+}
+
+/* === Panneau de réglages de l'outil (re-tap, en tête du dock) === */
+.tool-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--pn-border);
+}
+.ts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ts-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pn-text-muted);
+}
+
+/* Options de tracé (ToolOptions, dans le panneau de réglages) */
+.to-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.to-switch-row { display: flex; align-items: center; gap: 8px; }
+/* Sous-options dépendantes d'un interrupteur : indentées + filet à gauche */
+.to-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--pn-border);
+}
+.to-opacity-row { display: flex; align-items: center; gap: 8px; }
+.to-slider { flex: 1; accent-color: var(--pn-primary); }
+.to-opacity-val { font-size: 11px; color: var(--pn-text-muted); min-width: 30px; text-align: right; }
+
+/* Interrupteur on/off (slider) */
+.to-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--pn-border);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s;
+}
+.to-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+.to-switch.on { background: var(--pn-primary); }
+.to-switch.on::after { transform: translateX(14px); }
