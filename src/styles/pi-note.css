@@ -2006,7 +2006,43 @@
 
 /* Options de tracé (ToolOptions, dans le panneau de réglages) */
 .to-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.to-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.to-switch-row { display: flex; align-items: center; gap: 8px; }
+/* Sous-options dépendantes d'un interrupteur : indentées + filet à gauche */
+.to-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--pn-border);
+}
 .to-opacity-row { display: flex; align-items: center; gap: 8px; }
 .to-slider { flex: 1; accent-color: var(--pn-primary); }
 .to-opacity-val { font-size: 11px; color: var(--pn-text-muted); min-width: 30px; text-align: right; }
+
+/* Interrupteur on/off (slider) */
+.to-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--pn-border);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s;
+}
+.to-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+.to-switch.on { background: var(--pn-primary); }
+.to-switch.on::after { transform: translateX(14px); }
