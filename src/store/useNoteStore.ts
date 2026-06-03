@@ -88,26 +88,25 @@ export const useNoteStore = defineStore('note', () => {
     tool: _cfg.defaults.tool,
     width: _cfg.defaults.width,
     color: _defaultToolColor,
-    bezier: _cfg.defaults.bezier,
     toolModes: {},
   })
 
   /** Mémoire couleur/largeur par outil, pour restaurer la config au changement d'outil */
   const toolMemory = reactive<ToolMemory>({
-    pen:         { color: _defaultToolColor, width: _cfg.defaults.width },
-    highlighter: { color: '#eab308', width: 12 },
-    eraser:      { color: '', width: 2 },
-    move:        { color: '', width: 0 },
-    select:      { color: '', width: 0 },
-    line:        { color: _defaultToolColor, width: 2 },
-    segment:     { color: _defaultToolColor, width: 2 },
-    vector:      { color: _defaultToolColor, width: 2 },
-    circle:      { color: _defaultToolColor, width: 2 },
-    rectangle:   { color: _defaultToolColor, width: 2 },
-    polygon:     { color: _defaultToolColor, width: 2 },
-    arc:         { color: _defaultToolColor, width: 2 },
-    text:        { color: _defaultToolColor, width: 24 },
-    graph:       { color: '#333333', width: 2 },
+    pen:         { width: _cfg.defaults.width },
+    highlighter: { width: 12 },
+    eraser:      { width: 2 },
+    move:        { width: 0 },
+    select:      { width: 0 },
+    line:        { width: 2 },
+    segment:     { width: 2 },
+    vector:      { width: 2 },
+    circle:      { width: 2 },
+    rectangle:   { width: 2 },
+    polygon:     { width: 2 },
+    arc:         { width: 2 },
+    text:        { width: 24 },
+    graph:       { width: 2 },
   })
 
   /** Options de tracé mémorisées par outil (style trait, flèches, lissage, remplissage, secteur). */
@@ -749,15 +748,6 @@ export const useNoteStore = defineStore('note', () => {
   /** Zoom absolu vers une échelle cible (1 = 100 %). */
   function setZoom(scale: number) { _zoom.value?.zoomTo(scale) }
 
-  /**
-   * Bouton toggle (mode large) : si le zoom est ~100 %, recadre tout le contenu (fitView) ;
-   * sinon réinitialise la vue à 100 % (resetView).
-   */
-  function toggleFitReset() {
-    if (Math.abs(viewScale.value - 1) < 0.01) fitView()
-    else resetView()
-  }
-
   // ────────────────────────────────────────────────────────────────────────
   return {
     // Engine
@@ -789,7 +779,7 @@ export const useNoteStore = defineStore('note', () => {
     // UI
     sidebarOpen,
     // Zoom / vue
-    zoomIn, zoomOut, resetView, fitView, viewScale, viewX, viewY, setZoom, toggleFitReset,
+    zoomIn, zoomOut, resetView, fitView, viewScale, viewX, viewY, setZoom,
     // Pointer classification
     pointerClassifier, pointerSnapshot, palmDetectionEnabled, setPalmDetectionEnabled,
   }

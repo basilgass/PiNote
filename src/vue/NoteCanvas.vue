@@ -603,11 +603,6 @@ function onDblClick(event: MouseEvent) {
 
 // ── Watchers ─────────────────────────────────────────────────────────────────
 
-// Bezier : propagé directement à l'engine
-watch(() => store.tool.bezier, (val) => {
-  if (engine.value) engine.value.bezier = val
-})
-
 // Annule un dessin en cours si l'utilisateur change de mode
 watch(() => store.tool.toolModes, () => {
   if (engine.value?.currentShape) engine.value.cancelDraw()
@@ -670,7 +665,6 @@ onMounted(() => {
 
   // Initialise l'engine avec les props
   engine.value = new Engine(canvasEl.value, props.background)
-  engine.value.bezier = store.tool.bezier
   engine.value.snapGridEnabled = props.snapGridEnabled
   engine.value.snapGridSize = props.snapGridSize
 

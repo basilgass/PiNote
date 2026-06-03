@@ -41,12 +41,10 @@ export interface ToolConfig {
     color: string
     width: number
     layer: LayerName | null
-    bezier: boolean
     toolModes: Partial<Record<ToolType, string>>
 }
 
 interface ToolState {
-    color: string
     width: number
 }
 
