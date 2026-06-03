@@ -33,12 +33,17 @@ interface ToolOptions {
   arrowEnd: boolean
   arrowStyle: ArrowStyle        // 'filled' | 'open'
   bezier: boolean               // lissage (crayon)
-  closed: boolean               // polygone
   fill: boolean
   fillOpacity: number           // 0.05–1
   sector: boolean               // arc
 }
 ```
+
+> **Note `closed` (polygone) retiré du périmètre** : `Polygon.closed` est déterminé
+> par `finalize(closed)` **pendant le dessin** (fermeture interactive du tracé), pas par une
+> option pré-réglée. Le proposer comme défaut d'outil n'aurait pas d'effet fiable. L'option
+> « fermé » reste éditable *a posteriori* sur une sélection (phase 5). Le remplissage du
+> polygone, lui, est conservé (il s'applique quand le polygone est fermé).
 
 - Store : `toolOptionsMemory = reactive<Record<ToolType, ToolOptions>>(...)`, initialisé par des
   défauts par outil. Les **options actives** = `toolOptionsMemory[tool.tool]` (source unique,
@@ -53,8 +58,7 @@ interface ToolOptions {
 Tous neutres, sauf le vecteur (flèche à l'arrivée, conforme au comportement actuel de
 `ShapeFactory.create`) et le lissage crayon activé :
 `lineStyle='solid'`, `arrowStart=false`, `arrowEnd=false` (**vecteur : `true`**),
-`arrowStyle='filled'`, `bezier=true`, `closed=false`, `fill=false`, `fillOpacity=0.3`,
-`sector=false`.
+`arrowStyle='filled'`, `bezier=true`, `fill=false`, `fillOpacity=0.3`, `sector=false`.
 
 ## Capacités par outil (sections affichées)
 
@@ -71,7 +75,7 @@ dérivé des capacités réelles des classes de shapes (`canHaveArrows` : Segmen
 | vecteur (`vector`) | style de trait, flèches (+ style) — défaut flèche arrivée |
 | cercle (`circle`) | remplissage (+ opacité) |
 | rectangle | remplissage (+ opacité) |
-| polygone (`polygon`) | fermé, remplissage (+ opacité) |
+| polygone (`polygon`) | remplissage (+ opacité) |
 | arc | secteur, flèches (+ style), remplissage (+ opacité) |
 | texte, graphe | — |
 | sélection, déplacer, gomme | aucun panneau (déjà géré par `toolHasSettings`) |
@@ -92,13 +96,14 @@ comme dans `ShapeProperties`.
 
 ## Application aux nouveaux tracés
 
-- `ShapeStartConfig` : ajout de `closed` et `sector` (les autres — `arrowStart`, `arrowEnd`,
-  `arrowStyle`, `lineStyle`, `fill`, `fillOpacity` — y sont déjà).
+- `ShapeStartConfig` : ajout de `sector` (les autres — `arrowStart`, `arrowEnd`, `arrowStyle`,
+  `lineStyle`, `fill`, `fillOpacity` — y sont déjà et sont lus par le constructeur
+  `AbstractShape`).
 - `NoteCanvas.startNewShape` : transmet les options de l'outil courant
   (`toolOptionsMemory[resolved.tool]`) à `engine.beginDraw`, et règle `engine.bezier` depuis
   l'option `bezier` de l'outil.
-- `ShapeFactory.create` : applique `closed` (Polygon) et `sector` (Arc) depuis la config (les
-  autres options sont déjà posées dans `ShapeOptions`).
+- `ShapeFactory.create` : injecte `sector` (Arc) dans l'`ArcConfig` dégénéré (les autres
+  options sont déjà posées dans `ShapeOptions` via le constructeur).
 
 ## Tests
 
