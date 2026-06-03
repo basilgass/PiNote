@@ -36,24 +36,8 @@ function detachPdf() {
   store.setPdfReference(currentPage.value.id, undefined, undefined)
   pdfStore.clearReference()
 }
-const fileInput = ref<HTMLInputElement | null>(null)
-
-async function onFileLoad(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  await store.importJSON(file)
-  input.value = ''
-}
-
 // ── Pages ────────────────────────────────────────────────────────────────────
 const showPagesDialog = ref(false)
-
-function confirmNewDocument() {
-  if (confirm('Nouveau document : toutes les pages seront supprimées. Continuer ?')) {
-    store.newDocument()
-  }
-}
 
 const BG_LABEL: Record<BackgroundMode, string> = {
   none: 'blanc', ruled: 'réglé', grid: 'grille', hex: 'hex',
@@ -94,13 +78,6 @@ function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'rule
 				@click="store.createPage()"
 			>
 				+ Nouvelle
-			</button>
-			<button
-				class="btn btn-sm btn-danger"
-				title="Nouveau document vierge"
-				@click="confirmNewDocument()"
-			>
-				Nouveau
 			</button>
 			<button
 				class="btn btn-sm"
@@ -394,63 +371,6 @@ function patchBackground(patch: Record<string, unknown>, section: 'grid' | 'rule
 				<span class="opt-val linked-size">{{ snapSize }}px (fond)</span>
 			</div>
 		</template>
-
-		<!-- Enregistrer / Charger -->
-		<div class="canvas-field export-field">
-			<button
-				class="btn btn-sm"
-				title="Enregistrer en JSON"
-				@click="store.exportJSON()"
-			>
-				Enregistrer
-			</button>
-			<button
-				class="btn btn-sm"
-				title="Charger un fichier .pinote.json"
-				@click="fileInput?.click()"
-			>
-				Charger
-			</button>
-			<input
-				ref="fileInput"
-				type="file"
-				accept=".json,.pinote.json"
-				style="display:none"
-				@change="onFileLoad"
-			>
-		</div>
-
-		<!-- Export -->
-		<div class="canvas-field export-field">
-			<button
-				class="btn btn-sm"
-				title="Export résolution écran"
-				@click="store.exportPNG('screen')"
-			>
-				PNG
-			</button>
-			<button
-				class="btn btn-sm"
-				title="A4 orientation automatique"
-				@click="store.exportPNG('a4-auto')"
-			>
-				A4 auto
-			</button>
-			<button
-				class="btn btn-sm"
-				title="A4 portrait"
-				@click="store.exportPNG('a4-portrait')"
-			>
-				A4 ↕
-			</button>
-			<button
-				class="btn btn-sm"
-				title="A4 paysage"
-				@click="store.exportPNG('a4-landscape')"
-			>
-				A4 ↔
-			</button>
-		</div>
 
 	</div>
 </template>
