@@ -1,5 +1,5 @@
 import {defineStore} from 'pinia'
-import {reactive, ref, shallowRef} from 'vue'
+import {reactive, ref, shallowRef, watch} from 'vue'
 import type {Engine} from '@core/Engine'
 import type {Adaptable, ShapePatch} from '../shapes/Adaptable'
 import type {Bounds} from '../shapes/GeometryTypes'
@@ -7,6 +7,7 @@ import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, Too
 import {getConfig} from '../config/PiNoteConfig'
 import {ShapeFactory} from '@core/ShapeFactory'
 import {isShapeTool} from '@core/dock-tools'
+import {pushRecentColor} from '@core/recent-colors'
 import type {ZOrderOp} from '@core/z-order'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
 import {usePdfStore} from './usePdfStore'
@@ -24,6 +25,23 @@ export interface PageEntry {
 const INDEX_KEY = 'pi_note_index'
 const CURRENT_KEY = 'pi_note_current'
 const COUNTER_KEY = 'pi_note_page_counter'
+const COLORS_KEY = 'pi_note_colors'
+const RECENT_MAX = 8
+
+/** Charge les préférences couleur globales (hors page). Tolère un stockage absent/corrompu. */
+function _loadColors(fallback: string): { current: string; recent: string[] } {
+  try {
+    const raw = localStorage.getItem(COLORS_KEY)
+    if (raw) {
+      const p = JSON.parse(raw)
+      if (typeof p?.current === 'string') {
+        const recent = Array.isArray(p?.recent) ? p.recent.filter((c: unknown) => typeof c === 'string') : []
+        return {current: p.current, recent}
+      }
+    }
+  } catch { /* prefs invalides → défaut */ }
+  return {current: fallback, recent: []}
+}
 
 function _nextPageNum(): number {
   const n = parseInt(localStorage.getItem(COUNTER_KEY) ?? '0', 10) + 1
@@ -94,11 +112,17 @@ export const useNoteStore = defineStore('note', () => {
 
   const toolSelectCount = ref(0)
 
-  /** Slot de couleur actif : 'global' (primaryColor partagé) ou 'dynamic' (toolMemory[tool].color) */
-  type ColorSlot = 'global' | 'dynamic'
-  const activeColorSlot = ref<ColorSlot>('dynamic')
-  /** Couleur globale partagée entre tous les outils (slot 'global') */
-  const primaryColor = ref<string>(_cfg.defaults.colors.global)
+  /** Couleur unique partagée par tous les outils (remplace primaryColor + le slot dynamique). */
+  const _initColors = _loadColors(_cfg.defaults.colors.global)
+  const currentColor = ref<string>(_initColors.current)
+  /** Couleurs récemment choisies (plafonnées), pour la palette. Persistées globalement. */
+  const recentColors = ref<string[]>(_initColors.recent)
+  tool.color = currentColor.value
+
+  // Persistance globale des préférences couleur (indépendante de la page courante).
+  watch([currentColor, recentColors], () => {
+    localStorage.setItem(COLORS_KEY, JSON.stringify({current: currentColor.value, recent: recentColors.value}))
+  })
 
   /** Dernière forme géométrique choisie ; réactivée d'un tap par le bouton formes scindé du dock. */
   const lastShapeTool = ref<ToolType>('line')
@@ -117,17 +141,10 @@ export const useNoteStore = defineStore('note', () => {
       }
     }
 
-    // On ne mémorise tool.color → toolMemory que si on était sur le slot dynamic ;
-    // sinon tool.color venait de primaryColor et n'a pas à polluer toolMemory.
-    if (activeColorSlot.value === 'dynamic') {
-      toolMemory[tool.tool].color = tool.color
-    }
     toolMemory[tool.tool].width = tool.width
 
     tool.tool = newTool
-    tool.color = activeColorSlot.value === 'global'
-      ? primaryColor.value
-      : toolMemory[newTool].color
+    tool.color = currentColor.value     // couleur unique partagée
     tool.width = toolMemory[newTool].width
     toolSelectCount.value++
   }
@@ -151,22 +168,26 @@ export const useNoteStore = defineStore('note', () => {
     toolMemory[tool.tool].width = width
   }
 
-  /** Met à jour la couleur du slot actif (et de tool.color). La gomme ne mémorise jamais. */
-  function setToolColor(color: string) {
-    tool.color = color
-    if (tool.tool === 'eraser') return
-    if (activeColorSlot.value === 'global') {
-      primaryColor.value = color
-    } else {
-      toolMemory[tool.tool].color = color
-    }
+  /** Recolore la sélection (annulable) via l'Engine, puis resynchronise. */
+  function setSelectionColor(color: string) {
+    engine.value?.setSelectionColor(color)
+    syncFromEngine()
+    refreshSelectionBounds()
   }
 
-  /** Bascule sur un slot de couleur : active la couleur correspondante pour l'outil courant. */
-  function setActiveColorSlot(slot: ColorSlot) {
-    activeColorSlot.value = slot
-    if (tool.tool === 'eraser') return
-    tool.color = slot === 'global' ? primaryColor.value : toolMemory[tool.tool].color
+  /**
+   * Point d'entrée unique de choix de couleur (ruban / palette).
+   * Sélection active → recolore la sélection ; sinon → couleur de dessin courante.
+   * Dans les deux cas, alimente les récents.
+   */
+  function setColor(color: string) {
+    if (selectedIds.value.length > 0) {
+      setSelectionColor(color)
+    } else {
+      currentColor.value = color
+      tool.color = color
+    }
+    recentColors.value = pushRecentColor(recentColors.value, color, RECENT_MAX)
   }
 
   // ── Formes et sélection ──────────────────────────────────────────────────
@@ -736,9 +757,9 @@ export const useNoteStore = defineStore('note', () => {
     // Engine
     engine, registerZoom,
     // Outil
-    tool, toolMemory, toolSelectCount, selectTool, setToolWidth, setToolColor,
+    tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
     lastShapeTool, setToolMode,
-    primaryColor, activeColorSlot, setActiveColorSlot,
+    currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
     syncFromEngine, syncSelectionFromEngine, undo, redo,
