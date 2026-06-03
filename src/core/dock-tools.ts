@@ -31,3 +31,11 @@ export function dockToolsFor(category: DockCategory): DockTools {
   }
   return {meta: ['select', 'move', 'eraser'], main: ['pen', 'highlighter']}
 }
+
+/** Outils sans réglages d'épaisseur/calque : le re-tap n'ouvre pas le panneau. */
+const NO_SETTINGS_TOOLS: ToolType[] = ['select', 'move']
+
+/** Vrai si l'outil possède des réglages (épaisseur / calque) à exposer au re-tap. */
+export function toolHasSettings(tool: ToolType): boolean {
+  return !NO_SETTINGS_TOOLS.includes(tool)
+}
