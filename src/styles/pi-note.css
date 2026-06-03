@@ -1930,35 +1930,44 @@
   background: var(--pn-border);
 }
 
-/* === Ruban de couleur : bande fine collée au-dessus du dock === */
+/* === Ruban de couleur : 6 swatches (5 base + custom) collés au-dessus du dock === */
 .color-ribbon {
   display: flex;
   align-items: stretch;
-  height: 14px;
-  gap: 2px;
+  height: 18px;
+  gap: 3px;
 }
 .cr-seg {
   flex: 1;
   min-width: 0;
   border: none;
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
   padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-/* Segment actif : encadré + ergot intérieur, sans décalage de mise en page */
+/* Segment actif : se soulève au-dessus du ruban + ombre portée pour le repérer d'un coup d'œil */
 .cr-seg.active {
-  box-shadow: inset 0 0 0 2px var(--pn-bg), inset 0 0 0 3px var(--pn-text);
+  transform: translateY(-22%);
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
 }
+/* Segment custom sans couleur enregistrée : arc-en-ciel pour signaler « couleur personnalisée » */
+.cr-custom-empty {
+  background: conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444);
+}
+/* Bouton demi-largeur ouvrant la palette complète */
 .cr-more {
-  flex: 0 0 auto;
-  width: 18px;
+  flex: 0.5;
+  min-width: 0;
   border: 1px solid var(--pn-border);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--pn-bg);
   cursor: pointer;
+  color: var(--pn-text-muted);
   font-size: 13px;
   line-height: 1;
-  color: var(--pn-text-muted);
   padding: 0;
 }
 .cr-more:hover { background: var(--pn-bg-hover); }

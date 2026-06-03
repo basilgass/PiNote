@@ -2,6 +2,7 @@
 
 import {ToolType} from "../../types"
 import {computed, onMounted, ref, useTemplateRef, watch} from "vue"
+import {BASE_COLORS} from "@core/color-presets"
 
 const selectedColor = defineModel<string>()
 
@@ -15,13 +16,7 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const baseColors = [
-  '#000000',
-  '#ef4444',
-  '#3b82f6',
-  '#22c55e',
-  '#eab308'
-]
+const baseColors = BASE_COLORS
 
 function isDisabled(color?: string):boolean{
   if(props.tool==='eraser') return true
