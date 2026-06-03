@@ -7,6 +7,7 @@ import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, Too
 import {getConfig} from '../config/PiNoteConfig'
 import {isShapeTool, toolHasSettings} from '@core/dock-tools'
 import {pushRecentColor} from '@core/recent-colors'
+import {defaultToolOptions, type ToolOptions} from '@core/tool-options'
 import type {ZOrderOp} from '@core/z-order'
 import {PointerClassifier, type PointerSnapshot} from '@core/PointerClassifier'
 import {usePdfStore} from './usePdfStore'
@@ -108,6 +109,13 @@ export const useNoteStore = defineStore('note', () => {
     text:        { color: _defaultToolColor, width: 24 },
     graph:       { color: '#333333', width: 2 },
   })
+
+  /** Options de tracé mémorisées par outil (style trait, flèches, lissage, remplissage, secteur). */
+  const toolOptionsMemory = reactive(
+    Object.fromEntries(
+      (Object.keys(toolMemory) as ToolType[]).map(t => [t, defaultToolOptions(t)])
+    ) as Record<ToolType, ToolOptions>
+  )
 
   const toolSelectCount = ref(0)
 
@@ -756,7 +764,7 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
-    lastShapeTool, setToolMode, toolSettingsOpen,
+    lastShapeTool, setToolMode, toolSettingsOpen, toolOptionsMemory,
     currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
