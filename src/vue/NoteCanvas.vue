@@ -163,6 +163,8 @@ function resolveToolForPointer(pointerId: number): { tool: ToolType; width: numb
 function startNewShape(pointerId: number) {
   if (!engine.value) return
   const resolved = resolveToolForPointer(pointerId)
+  const opts = store.toolOptionsMemory[resolved.tool]
+  engine.value.bezier = opts.bezier
   engine.value.beginDraw({
     layer: store.tool.layer,
     color: store.tool.color ?? 'black',
@@ -172,6 +174,13 @@ function startNewShape(pointerId: number) {
     x: 0,
     y: 0,
     toolMode: store.tool.toolModes[resolved.tool],
+    arrowStart: opts.arrowStart,
+    arrowEnd: opts.arrowEnd,
+    arrowStyle: opts.arrowStyle,
+    lineStyle: opts.lineStyle,
+    fill: opts.fill,
+    fillOpacity: opts.fillOpacity,
+    sector: opts.sector,
   })
 }
 

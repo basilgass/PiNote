@@ -28,6 +28,7 @@ export interface ShapeStartConfig {
     lineStyle?: LineStyle
     fill?: boolean
     fillOpacity?: number
+    sector?: boolean
     toolMode?: string
 }
 
@@ -118,7 +119,7 @@ export class ShapeFactory {
 
             case "arc":
                 return new Arc(
-                    (values as ArcConfig) ?? { cx: x, cy: y, radius: 0, startAngle: 0, endAngle: 0, sector: false },
+                    (values as ArcConfig) ?? { cx: x, cy: y, radius: 0, startAngle: 0, endAngle: 0, sector: config.sector ?? false },
                     options
                 )
 
