@@ -1929,3 +1929,15 @@
   margin: 2px 2px;
   background: var(--pn-border);
 }
+
+/* === Palette couleur réutilisable (ruban « + » et barre flottante) === */
+.color-palette { display: flex; flex-direction: column; gap: 12px; }
+.cp-recents { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-recent {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  padding: 0;
+}
