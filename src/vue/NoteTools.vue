@@ -4,6 +4,7 @@ import ToolSelector from '@pi-vue/components/controls/ToolSelector.vue'
 import {useNoteStore} from '../store/useNoteStore'
 import PiIcon from '@pi-vue/components/PiIcon.vue'
 import Popover from '@pi-vue/components/Popover.vue'
+import ColorRibbon from '@pi-vue/components/ColorRibbon.vue'
 import {ShapeFactory} from '@core/ShapeFactory'
 import type {ToolType} from '../types'
 import {SHAPE_TOOLS, dockToolsFor, isShapeTool, type DockCategory} from '@core/dock-tools'
@@ -86,6 +87,7 @@ function pickMode(tool: ToolType, modeId: string) {
 
 <template>
 	<div class="note-tools">
+		<ColorRibbon />
 		<div class="nt-row">
 			<!-- Catégories -->
 			<button
