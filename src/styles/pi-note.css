@@ -2003,3 +2003,10 @@
   font-weight: 600;
   color: var(--pn-text-muted);
 }
+
+/* Options de tracé (ToolOptions, dans le panneau de réglages) */
+.to-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.to-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.to-opacity-row { display: flex; align-items: center; gap: 8px; }
+.to-slider { flex: 1; accent-color: var(--pn-primary); }
+.to-opacity-val { font-size: 11px; color: var(--pn-text-muted); min-width: 30px; text-align: right; }
