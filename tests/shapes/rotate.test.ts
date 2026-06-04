@@ -4,6 +4,7 @@ import {Polygon} from '../../src/shapes/Polygon'
 import {Segment} from '../../src/shapes/Segment'
 import {Circle} from '../../src/shapes/Circle'
 import {Arc} from '../../src/shapes/Arc'
+import {Stroke} from '../../src/shapes/Stroke'
 
 describe('Line.rotate (défaut point-based)', () => {
   it('tourne les extrémités de 90° autour de l\'origine', () => {
@@ -54,5 +55,18 @@ describe('Arc.rotate (couvert par le défaut)', () => {
     expect(a.radius).toBeCloseTo(10)
     expect(a.startAngle).toBeCloseTo(Math.PI / 2)
     expect(a.endAngle).toBeCloseTo(Math.PI)
+  })
+})
+
+describe('Stroke.rotate', () => {
+  it('tourne les points de 90° et préserve t/pressure', () => {
+    const s = new Stroke({tool: 'pen', points: [
+      {x: 0, y: 0, t: 0, pressure: 0.5},
+      {x: 10, y: 0, t: 1, pressure: 0.7},
+    ]})
+    s.rotate(Math.PI / 2, {x: 0, y: 0})
+    expect(s.points[1].x).toBeCloseTo(0)
+    expect(s.points[1].y).toBeCloseTo(10)
+    expect(s.points[1].pressure).toBeCloseTo(0.7)
   })
 })

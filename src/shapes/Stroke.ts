@@ -66,6 +66,16 @@ export class Stroke extends AbstractShape implements StrokeBasedShape {
         this._cachedPts = null
     }
 
+    rotate(angle: number, pivot: Point): void {
+        const cos = Math.cos(angle), sin = Math.sin(angle)
+        for (const p of this.points) {
+            const dx = p.x - pivot.x, dy = p.y - pivot.y
+            p.x = pivot.x + dx * cos - dy * sin
+            p.y = pivot.y + dx * sin + dy * cos
+        }
+        this._cachedPts = null
+    }
+
     intersectsRect(rect: Bounds): boolean {
         if (this.points.length === 0) return false
         const b = this.getBounds()
