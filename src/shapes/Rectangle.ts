@@ -1,7 +1,8 @@
 import {AbstractShape} from "./AbstractShape"
 import {AbstractPointShape} from "./AbstractPointShape"
 import {ShapeOptions} from "./Adaptable"
-import {Bounds, CircleGeom, Segment, SnapCandidate} from "./GeometryTypes"
+import {Bounds, CircleGeom, Point, Segment, SnapCandidate} from "./GeometryTypes"
+import {rotatePoint} from "../core/selection-rotate"
 import type {ToolMode} from "../types"
 
 export interface RectangleConfig {
@@ -140,6 +141,31 @@ export class Rectangle extends AbstractPointShape {
         this.p1.x += dx; this.p1.y += dy
         this.p2.x += dx; this.p2.y += dy
         for (const p of this._points) { p.x += dx; p.y += dy }
+    }
+
+    override rotate(angle: number, pivot: Point) {
+        const r1 = rotatePoint(this.p1, angle, pivot)
+        const r2 = rotatePoint(this.p2, angle, pivot)
+        this.p1 = r1
+        this.p2 = r2
+        // w (largeur perpendiculaire signée) est un scalaire : inchangé.
+        // _points gardés cohérents pour l'overlay/hit, SANS repasser par
+        // _syncFromPoints (qui ré-aplatirait le mode 2pts).
+        for (const p of this._points) {
+            const r = rotatePoint(p, angle, pivot)
+            p.x = r.x; p.y = r.y
+        }
+    }
+
+    override scale(factor: number, pivot: Point) {
+        this.p1 = {x: pivot.x + (this.p1.x - pivot.x) * factor, y: pivot.y + (this.p1.y - pivot.y) * factor}
+        this.p2 = {x: pivot.x + (this.p2.x - pivot.x) * factor, y: pivot.y + (this.p2.y - pivot.y) * factor}
+        this.w *= factor
+        this.width *= factor
+        for (const p of this._points) {
+            p.x = pivot.x + (p.x - pivot.x) * factor
+            p.y = pivot.y + (p.y - pivot.y) * factor
+        }
     }
 
     isEmpty() {

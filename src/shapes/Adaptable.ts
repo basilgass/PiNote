@@ -48,6 +48,8 @@ export interface Adaptable extends Capabilities {
     hitTest(x: number, y: number, tolerance: number): boolean
     /** Met la shape à l'échelle uniforme `factor` autour du point `pivot`. */
     scale(factor: number, pivot: Point): void
+    /** Tourne la shape de `angle` radians autour du point `pivot`. */
+    rotate(angle: number, pivot: Point): void
     /** La shape touche-t-elle le rectangle (intersection, pas inclusion) ? */
     intersectsRect(rect: Bounds): boolean
 }

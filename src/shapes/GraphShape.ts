@@ -1,6 +1,7 @@
 import { AbstractWidgetShape } from './AbstractWidgetShape'
 import type { ShapeOptions } from './Adaptable'
-import type { Bounds, CircleGeom, Segment, SnapCandidate } from './GeometryTypes'
+import type { Bounds, CircleGeom, Point, Segment, SnapCandidate } from './GeometryTypes'
+import { rotatePoint, rotatedRectAABB } from '../core/selection-rotate'
 import { evaluate, parse } from 'mathjs'
 
 export interface GraphFunction {
@@ -21,6 +22,7 @@ export interface GraphConfig {
     showGrid:    boolean
     labelMode:   'all' | 'unit' | 'none'
     functions:   GraphFunction[]
+    angle?:      number
 }
 
 const DEFAULT_CONFIG: Omit<GraphConfig, 'x' | 'y' | 'width' | 'height'> = {
@@ -36,10 +38,12 @@ const DEFAULT_CONFIG: Omit<GraphConfig, 'x' | 'y' | 'width' | 'height'> = {
 
 export class GraphShape extends AbstractWidgetShape {
     private _cfg: GraphConfig
+    public angle: number
 
     constructor(config: GraphConfig, options: Partial<ShapeOptions> = {}) {
         super({ ...options, tool: 'graph' })
         this._cfg = { ...config }
+        this.angle = config.angle ?? 0
 
         // Si la config est non triviale (fromJSON), reconstruit _points
         if (this._cfg.width > 0.01 || this._cfg.height > 0.01) {
@@ -95,25 +99,47 @@ export class GraphShape extends AbstractWidgetShape {
         for (const p of this._points) { p.x += dx; p.y += dy }
     }
 
+    override scale(factor: number, pivot: Point): void {
+        // Agit sur les champs canoniques (pas de _syncFromPoints, qui corromprait
+        // width/height dès que l'objet est tourné).
+        this._cfg.x = pivot.x + (this._cfg.x - pivot.x) * factor
+        this._cfg.y = pivot.y + (this._cfg.y - pivot.y) * factor
+        this._cfg.width *= factor
+        this._cfg.height *= factor
+        this.width *= factor
+    }
+
+    override rotate(angle: number, pivot: Point): void {
+        const c = rotatePoint({x: this._cfg.x, y: this._cfg.y}, angle, pivot)
+        this._cfg.x = c.x; this._cfg.y = c.y
+        this.angle += angle
+    }
+
     hitTest(x: number, y: number, _tolerance: number): boolean {
+        const loc = rotatePoint({x, y}, -this.angle, {x: this._cfg.x, y: this._cfg.y})
         const { x: gx, y: gy, width: gw, height: gh } = this._cfg
-        return x >= gx && x <= gx + gw && y >= gy && y <= gy + gh
+        return loc.x >= gx && loc.x <= gx + gw && loc.y >= gy && loc.y <= gy + gh
     }
 
     getBounds(): Bounds {
         const { x, y, width, height } = this._cfg
-        return { minX: x, minY: y, maxX: x + width, maxY: y + height }
+        return rotatedRectAABB(x, y, width, height, this.angle)
     }
 
     getSnapPoints(): SnapCandidate[] {
         const { x, y, width: w, height: h } = this._cfg
-        return [
-            { x,         y,         type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: x + w,  y,         type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x,         y: y + h,  type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: x + w,  y: y + h,  type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: x + w/2, y: y + h/2, type: 'midpoint', shapeId: this.id, layer: this.layer },
+        const pivot = {x, y}
+        const raw: Array<[number, number, 'endpoint' | 'midpoint']> = [
+            [x,        y,        'endpoint'],
+            [x + w,    y,        'endpoint'],
+            [x,        y + h,    'endpoint'],
+            [x + w,    y + h,    'endpoint'],
+            [x + w/2,  y + h/2,  'midpoint'],
         ]
+        return raw.map(([px, py, type]) => {
+            const r = rotatePoint({x: px, y: py}, this.angle, pivot)
+            return {x: r.x, y: r.y, type, shapeId: this.id, layer: this.layer}
+        })
     }
 
     getSegments(): Segment[] { return [] }
@@ -122,6 +148,15 @@ export class GraphShape extends AbstractWidgetShape {
     // ── Drawing ───────────────────────────────────────────────────────────────
 
     draw(ctx: CanvasRenderingContext2D): void {
+        ctx.save()
+        ctx.translate(this._cfg.x, this._cfg.y)
+        ctx.rotate(this.angle)
+        ctx.translate(-this._cfg.x, -this._cfg.y)
+        this._drawContent(ctx)
+        ctx.restore()
+    }
+
+    private _drawContent(ctx: CanvasRenderingContext2D): void {
         const cfg = this._resolvedConfig()
         const { x, y, width: w, height: h } = cfg
 
@@ -359,7 +394,7 @@ export class GraphShape extends AbstractWidgetShape {
 
     toJSON(): any {
         return {
-            config:  { ...this._cfg },
+            config:  { ...this._cfg, angle: this.angle },
             options: super.toJSON(),
         }
     }

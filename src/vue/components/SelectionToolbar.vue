@@ -28,6 +28,14 @@ const pivotTitle = computed(() =>
     : 'Transformer : pivot centre (toucher pour coin opposé)'
 )
 
+// Bouton mode : tap = bascule resize ⇄ rotation.
+const modeIcon = computed(() => store.selectionTransformMode === 'rotate' ? 'rotate-right' : 'expand')
+const modeTitle = computed(() =>
+  store.selectionTransformMode === 'rotate'
+    ? 'Mode rotation (toucher pour redimensionner)'
+    : 'Mode redimensionner (toucher pour tourner)'
+)
+
 // Menu (bottom-sheet) : actions secondaires, extensible.
 const menuOpen = ref(false)
 const paletteOpen = ref(false)
@@ -51,7 +59,16 @@ function run(fn: () => void) {
     class="selection-toolbar"
     :style="style"
   >
-    <!-- Transform : tap = cycle pivot -->
+    <!-- Mode : tap = bascule resize ⇄ rotation -->
+    <button
+      class="btn"
+      :class="{ 'btn-active': store.selectionTransformMode === 'rotate' }"
+      :title="modeTitle"
+      @click="store.toggleSelectionTransformMode()"
+    >
+      <PiIcon :icon="modeIcon" />
+    </button>
+    <!-- Pivot : tap = cycle coin ⇄ centre (partagé resize/rotation) -->
     <button
       class="btn"
       :title="pivotTitle"

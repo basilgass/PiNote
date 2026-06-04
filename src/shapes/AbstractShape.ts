@@ -109,6 +109,7 @@ export abstract class AbstractShape implements Adaptable {
     abstract translate(dx: number, dy: number): void
     abstract hitTest(x: number, y: number, tolerance: number): boolean
     abstract scale(factor: number, pivot: Point): void
+    abstract rotate(angle: number, pivot: Point): void
 
     /**
      * Test « qui touche » par défaut : rejet rapide par bounds, puis test

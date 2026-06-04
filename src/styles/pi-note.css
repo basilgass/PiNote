@@ -1829,6 +1829,12 @@
   background: var(--pn-border);
 }
 
+/* Bouton de la barre dans l'état actif (ex. mode rotation enclenché) */
+.selection-toolbar .btn.btn-active {
+  background: var(--pn-primary);
+  color: #fff;
+}
+
 /* === Ruban de couleur : 6 swatches (5 base + custom) collés au-dessus du dock === */
 .color-ribbon {
   display: flex;

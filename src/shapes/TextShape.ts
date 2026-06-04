@@ -1,6 +1,7 @@
 import { AbstractWidgetShape } from './AbstractWidgetShape'
 import type { ShapeOptions } from './Adaptable'
 import type { Bounds, CircleGeom, Point, Segment, SnapCandidate } from './GeometryTypes'
+import { rotatePoint, rotatedRectAABB } from '../core/selection-rotate'
 import { parseContent } from '../math/parse-content'
 import { renderParagraphs, wrapLines, drawLines, computeTotalHeight } from '../math/text-layout'
 import type { RenderedLine } from '../math/types'
@@ -12,6 +13,7 @@ export interface TextConfig {
     fontSize: number
     fontFamily: string
     maxWidth: number
+    angle?: number
 }
 
 export class TextShape extends AbstractWidgetShape {
@@ -21,6 +23,7 @@ export class TextShape extends AbstractWidgetShape {
     public fontSize: number
     public fontFamily: string
     public maxWidth: number
+    public angle: number
 
     /** Callback déclenché quand le rendu async est terminé (injecté par Engine/NoteCanvas). */
     static redrawCallback: (() => void) | null = null
@@ -37,6 +40,7 @@ export class TextShape extends AbstractWidgetShape {
         this.fontSize   = config.fontSize
         this.fontFamily = config.fontFamily
         this.maxWidth   = config.maxWidth
+        this.angle      = config.angle ?? 0
 
         // Si la config est non triviale (fromJSON), reconstruit _points
         if (this.maxWidth > 0.01) {
@@ -60,9 +64,20 @@ export class TextShape extends AbstractWidgetShape {
     }
 
     override scale(factor: number, pivot: Point): void {
-        super.scale(factor, pivot)   // met _points + width à l'échelle, resync x/y/maxWidth
+        // Agit sur les champs canoniques (pas de _syncFromPoints, qui supposerait la box
+        // alignée aux axes et corromprait maxWidth dès que l'objet est tourné).
+        this.x = pivot.x + (this.x - pivot.x) * factor
+        this.y = pivot.y + (this.y - pivot.y) * factor
+        this.maxWidth *= factor
         this.fontSize *= factor
+        this.width *= factor
         this.scheduleRender()
+    }
+
+    override rotate(angle: number, pivot: Point): void {
+        const c = rotatePoint({x: this.x, y: this.y}, angle, pivot)
+        this.x = c.x; this.y = c.y
+        this.angle += angle
     }
 
     private _currentRenderKey(): string {
@@ -90,6 +105,15 @@ export class TextShape extends AbstractWidgetShape {
     }
 
     draw(ctx: CanvasRenderingContext2D): void {
+        ctx.save()
+        ctx.translate(this.x, this.y)
+        ctx.rotate(this.angle)
+        ctx.translate(-this.x, -this.y)
+        this._drawContent(ctx)
+        ctx.restore()
+    }
+
+    private _drawContent(ctx: CanvasRenderingContext2D): void {
         if (!this.source.trim()) {
             this._drawPlaceholder(ctx)
             return
@@ -116,9 +140,10 @@ export class TextShape extends AbstractWidgetShape {
     }
 
     hitTest(x: number, y: number, _tolerance: number): boolean {
+        const loc = rotatePoint({x, y}, -this.angle, {x: this.x, y: this.y})
         const h = this._totalHeight || this.fontSize * 1.5
         const w = this.maxWidth || 120
-        return x >= this.x && x <= this.x + w && y >= this.y && y <= this.y + h
+        return loc.x >= this.x && loc.x <= this.x + w && loc.y >= this.y && loc.y <= this.y + h
     }
 
     translate(dx: number, dy: number): void {
@@ -134,19 +159,24 @@ export class TextShape extends AbstractWidgetShape {
     getBounds(): Bounds {
         const h = this._totalHeight || this.fontSize * 1.5
         const w = this.maxWidth || 120
-        return { minX: this.x, minY: this.y, maxX: this.x + w, maxY: this.y + h }
+        return rotatedRectAABB(this.x, this.y, w, h, this.angle)
     }
 
     getSnapPoints(): SnapCandidate[] {
         const h = this._totalHeight || this.fontSize * 1.5
         const w = this.maxWidth || 120
-        return [
-            { x: this.x,         y: this.y,         type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: this.x + w,     y: this.y,         type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: this.x,         y: this.y + h,     type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: this.x + w,     y: this.y + h,     type: 'endpoint', shapeId: this.id, layer: this.layer },
-            { x: this.x + w / 2, y: this.y + h / 2, type: 'midpoint', shapeId: this.id, layer: this.layer },
+        const pivot = {x: this.x, y: this.y}
+        const raw: Array<[number, number, 'endpoint' | 'midpoint']> = [
+            [this.x,         this.y,         'endpoint'],
+            [this.x + w,     this.y,         'endpoint'],
+            [this.x,         this.y + h,     'endpoint'],
+            [this.x + w,     this.y + h,     'endpoint'],
+            [this.x + w / 2, this.y + h / 2, 'midpoint'],
         ]
+        return raw.map(([px, py, type]) => {
+            const r = rotatePoint({x: px, y: py}, this.angle, pivot)
+            return {x: r.x, y: r.y, type, shapeId: this.id, layer: this.layer}
+        })
     }
 
     getSegments(): Segment[] { return [] }
@@ -161,6 +191,7 @@ export class TextShape extends AbstractWidgetShape {
                 fontSize:   this.fontSize,
                 fontFamily: this.fontFamily,
                 maxWidth:   this.maxWidth,
+                angle:      this.angle,
             },
             options: super.toJSON(),
         }

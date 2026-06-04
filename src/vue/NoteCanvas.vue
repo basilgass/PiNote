@@ -76,6 +76,9 @@ let selectionPressedId: string | null = null
 // Redimensionnement du lot (outil select, glisser une poignée de coin)
 let isResizingSelection = false
 
+// Rotation du lot (outil select, mode rotation, glisser une poignée de coin)
+let isRotatingSelection = false
+
 // Pan manuel (outil 'move')
 let isPanning = false
 let panStart = {x: 0, y: 0}
@@ -250,13 +253,18 @@ function onPointerDown(event: PointerEvent) {
       }
       return
     }
-    // Poignée de coin → redimensionnement (prioritaire sur le déplacement : coins au bord de la bbox).
+    // Poignée de coin → transformation (resize ou rotation selon le mode), prioritaire sur le déplacement.
     if (store.selectedIds.length > 0) {
       const handle = engine.value.hitSelectionHandle(pos.x, pos.y)
       if (handle) {
-        isResizingSelection = true
         store.selectionInteracting = true
-        engine.value.beginSelectionScale(handle, store.selectionPivotMode)
+        if (store.selectionTransformMode === 'rotate') {
+          isRotatingSelection = true
+          engine.value.beginSelectionRotate(handle, store.selectionPivotMode)
+        } else {
+          isResizingSelection = true
+          engine.value.beginSelectionScale(handle, store.selectionPivotMode)
+        }
         return
       }
     }
@@ -370,6 +378,12 @@ function onPointerMove(event: PointerEvent) {
     return
   }
 
+  if (isRotatingSelection) {
+    const pos = toCanvasCoords(event)
+    engine.value?.updateSelectionRotate(pos.x, pos.y)
+    return
+  }
+
   if (isMovingSelection) {
     const pos = toCanvasCoords(event)
     engine.value?.translateSelection(pos.x - movePrevPos.x, pos.y - movePrevPos.y)
@@ -424,8 +438,10 @@ function onPointerMove(event: PointerEvent) {
     } else if (engine.value?.currentShape && engine.value.isOverLastPoint(pos.x, pos.y)) {
       canvasEl.value.style.cursor = 'pointer'
     } else if (handle) {
-      // tl/br = diagonale ↘, tr/bl = diagonale ↙
-      canvasEl.value.style.cursor = (handle === 'tl' || handle === 'br') ? 'nwse-resize' : 'nesw-resize'
+      // En mode rotation : curseur de préhension. Sinon tl/br = diagonale ↘, tr/bl = diagonale ↙.
+      canvasEl.value.style.cursor = store.selectionTransformMode === 'rotate'
+        ? 'grab'
+        : ((handle === 'tl' || handle === 'br') ? 'nwse-resize' : 'nesw-resize')
     } else if (store.tool.tool === 'select' && store.selectedIds.length && engine.value?.isOverSelection(pos.x, pos.y)) {
       canvasEl.value.style.cursor = 'move'
     } else if (store.tool.tool === 'select') {
@@ -457,6 +473,15 @@ function onPointerUp(event: PointerEvent) {
     isResizingSelection = false
     engine.value?.endSelectionScale()   // pousse l'entrée d'undo si le facteur a changé
     store.refreshSelectionBounds()       // la bbox a changé : recale la barre flottante
+    store.selectionInteracting = false
+    store.syncFromEngine()
+    return
+  }
+
+  if (isRotatingSelection) {
+    isRotatingSelection = false
+    engine.value?.endSelectionRotate()   // pousse l'entrée d'undo si l'angle a changé
+    store.refreshSelectionBounds()        // la bbox a changé : recale la barre flottante
     store.selectionInteracting = false
     store.syncFromEngine()
     return
