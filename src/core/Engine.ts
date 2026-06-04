@@ -1655,6 +1655,7 @@ export class Engine {
         ctx.setLineDash([])
         ctx.strokeRect(x, y, w, h)
         this._drawResizeHandles(ctx, bounds, scale)
+        if (this._rotateSession) this._drawRotationGuide(ctx, scale)
         ctx.restore()
     }
 
@@ -1694,6 +1695,47 @@ export class Engine {
         }
     }
 
+    /** Disque d'accrochage angulaire (rayon R_snap) + traits tous les 15° + lecture d'angle. ctx déjà transformé pan/zoom. */
+    private _drawRotationGuide(ctx: CanvasRenderingContext2D, scale: number) {
+        const s = this._rotateSession
+        if (!s) return
+        const r = Engine.HIT.ROTATE_SNAP_PX / scale
+        const px = s.pivot.x, py = s.pivot.y
+
+        ctx.save()
+        ctx.setLineDash([])
+        // Disque
+        ctx.beginPath()
+        ctx.arc(px, py, r, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.10)'
+        ctx.fill()
+        ctx.strokeStyle = Engine.COLORS.SELECTION
+        ctx.lineWidth = 1 / scale
+        ctx.stroke()
+        // Traits tous les 15° (accent aux multiples de 90°, demi-accent à 45°)
+        for (let i = 0; i < 24; i++) {
+            const a = i * Math.PI / 12
+            const accent = (i % 6 === 0)
+            const half = (i % 6 === 3)
+            const inner = accent ? r * 0.68 : half ? r * 0.80 : r * 0.88
+            ctx.beginPath()
+            ctx.moveTo(px + Math.cos(a) * inner, py + Math.sin(a) * inner)
+            ctx.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r)
+            ctx.lineWidth = (accent ? 1.6 : 1) / scale
+            ctx.stroke()
+        }
+        // Lecture d'angle près du curseur
+        let deg = Math.round(s.angle * 180 / Math.PI) % 360
+        if (deg > 180) deg -= 360
+        if (deg < -180) deg += 360
+        ctx.fillStyle = Engine.COLORS.SELECTION
+        ctx.font = `${14 / scale}px sans-serif`
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'bottom'
+        ctx.fillText(`${deg}°`, s.lastX + 10 / scale, s.lastY - 10 / scale)
+        ctx.restore()
+    }
+
     /** Rendu de la sélection unique : bbox seule (actions via la barre flottante). */
     private _drawSingleSelection(id: string) {
         const shape = this._shapes.find(s => s.id === id) as AbstractShape | undefined
@@ -1717,6 +1759,7 @@ export class Engine {
         ctx.strokeRect(x, y, w, h)
         ctx.setLineDash([])
         this._drawResizeHandles(ctx, bounds, scale)
+        if (this._rotateSession) this._drawRotationGuide(ctx, scale)
         ctx.restore()
     }
 
