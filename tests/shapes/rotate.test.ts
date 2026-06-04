@@ -7,6 +7,7 @@ import {Arc} from '../../src/shapes/Arc'
 import {Stroke} from '../../src/shapes/Stroke'
 import {Rectangle} from '../../src/shapes/Rectangle'
 import {Group} from '../../src/shapes/Group'
+import {TextShape} from '../../src/shapes/TextShape'
 
 describe('Line.rotate (défaut point-based)', () => {
   it('tourne les extrémités de 90° autour de l\'origine', () => {
@@ -110,5 +111,40 @@ describe('Group.rotate', () => {
     expect(a.y2).toBeCloseTo(10)
     expect(b.x1).toBeCloseTo(-10)
     expect(b.y1).toBeCloseTo(0)
+  })
+})
+
+describe('TextShape.rotate (champ angle)', () => {
+  it('accumule l\'angle et déplace le coin autour du pivot', () => {
+    const t = new TextShape({x: 10, y: 0, source: '', fontSize: 16, fontFamily: 'sans-serif', maxWidth: 100})
+    t.rotate(Math.PI / 2, {x: 0, y: 0})
+    expect(t.angle).toBeCloseTo(Math.PI / 2)
+    expect(t.x).toBeCloseTo(0)
+    expect(t.y).toBeCloseTo(10)
+  })
+
+  it('sérialise et recharge l\'angle', () => {
+    const t = new TextShape({x: 0, y: 0, source: '', fontSize: 16, fontFamily: 'sans-serif', maxWidth: 100})
+    t.rotate(0.5, {x: 0, y: 0})
+    const json = t.toJSON()
+    expect(json.config.angle).toBeCloseTo(0.5)
+    const t2 = new TextShape(json.config, json.options)
+    expect(t2.angle).toBeCloseTo(0.5)
+  })
+
+  it('scale après rotation ne corrompt pas maxWidth', () => {
+    const t = new TextShape({x: 0, y: 0, source: '', fontSize: 16, fontFamily: 'sans-serif', maxWidth: 100})
+    t.rotate(Math.PI / 4, {x: 0, y: 0})
+    t.scale(2, {x: 0, y: 0})
+    expect(t.maxWidth).toBeCloseTo(200)
+    expect(t.fontSize).toBeCloseTo(32)
+  })
+
+  it('hitTest dans le repère tourné', () => {
+    const t = new TextShape({x: 0, y: 0, source: '', fontSize: 16, fontFamily: 'sans-serif', maxWidth: 100})
+    // box locale 100 x ~24 ; un point à droite (110,10) est HORS box non tournée
+    expect(t.hitTest(110, 10, 0)).toBe(false)
+    t.rotate(Math.PI / 2, {x: 0, y: 0})  // la box part vers le bas ; (-10,50) est désormais dedans
+    expect(t.hitTest(-10, 50, 0)).toBe(true)
   })
 })
