@@ -18,6 +18,7 @@ import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
 import {pickShapesInRect, unionBounds} from "@core/selection-pick"
 import {handleCorners, resolvePivot, scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
+import {snapRotation} from "@core/selection-rotate"
 import {reorder, type ZOrderOp} from "@core/z-order"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
@@ -63,6 +64,7 @@ type HistoryEntry =
     | { type: 'bulk'; before: Adaptable[]; after: Adaptable[]; selBefore: string[]; selAfter: string[] }
     | { type: 'move'; ids: string[]; dx: number; dy: number }
     | { type: 'scale'; ids: string[]; factor: number; pivot: Point }
+    | { type: 'rotate'; ids: string[]; angle: number; pivot: Point }
     | { type: 'recolor'; changes: { shape: Adaptable; before: string; after: string }[]; ids: string[] }
 
 export class Engine {
@@ -86,6 +88,7 @@ export class Engine {
         SELECTION_PAD_PX: 8,       // padding bounding box sélection
         HANDLE_RADIUS_PX: 7,       // rayon des cercles handles
         HANDLE_GAP_PX: 20,         // espacement entre handles
+        ROTATE_SNAP_PX: 60,        // rayon écran du disque d'accrochage angulaire
     } as const
 
     /** Palette centralisée pour les overlays (sélection, indicateurs, points validés). */
@@ -147,6 +150,8 @@ export class Engine {
     private _moveSession: { ids: string[]; dx: number; dy: number } | null = null
     /** Session de redimensionnement en cours : ids + pivot fixe + coin saisi + facteur cumulé (pour l'undo). */
     private _scaleSession: { ids: string[]; pivot: Point; startCorner: Point; factor: number } | null = null
+    /** Session de rotation en cours : ids + pivot fixe + angle initial du coin saisi + angle cumulé + dernier curseur (pour le visuel). */
+    private _rotateSession: { ids: string[]; pivot: Point; startAngle: number; angle: number; lastX: number; lastY: number } | null = null
     private _snapGridEnabled = false
     private _snapGridSize = 80
     private _gridPreviewTimer: ReturnType<typeof setTimeout> | null = null
@@ -1207,6 +1212,12 @@ export class Engine {
                 if (shape) shape.scale(inv, entry.pivot)
             }
             this._selection = new Set(entry.ids)
+        } else if (entry.type === 'rotate') {
+            for (const id of entry.ids) {
+                const shape = this._shapes.find(s => s.id === id)
+                if (shape) shape.rotate(-entry.angle, entry.pivot)
+            }
+            this._selection = new Set(entry.ids)
         } else if (entry.type === 'recolor') {
             for (const c of entry.changes) c.shape.color = c.before
             this._selection = new Set(entry.ids)
@@ -1241,6 +1252,12 @@ export class Engine {
             for (const id of entry.ids) {
                 const shape = this._shapes.find(s => s.id === id)
                 if (shape) shape.scale(entry.factor, entry.pivot)
+            }
+            this._selection = new Set(entry.ids)
+        } else if (entry.type === 'rotate') {
+            for (const id of entry.ids) {
+                const shape = this._shapes.find(s => s.id === id)
+                if (shape) shape.rotate(entry.angle, entry.pivot)
             }
             this._selection = new Set(entry.ids)
         } else if (entry.type === 'recolor') {
@@ -1372,6 +1389,48 @@ export class Engine {
         if (!s) return
         if (Math.abs(s.factor - 1) < 1e-4) return
         this._history.push({type: 'scale', ids: s.ids, factor: s.factor, pivot: s.pivot})
+        this._redoStack = []
+        this._safeSave()
+    }
+
+    /** Démarre une session de rotation : pivot fixe + angle initial du coin saisi. */
+    beginSelectionRotate(handle: ResizeHandle, pivotMode: PivotMode) {
+        const bounds = this.getSelectionBounds()
+        if (!bounds) return
+        const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
+        const pivot = resolvePivot(bounds, handle, pivotMode, pad)
+        const corner = handleCorners(bounds, pad)[handle]
+        const startAngle = Math.atan2(corner.y - pivot.y, corner.x - pivot.x)
+        this._rotateSession = {ids: [...this._selection], pivot, startAngle, angle: 0, lastX: corner.x, lastY: corner.y}
+    }
+
+    /** Tourne la sélection pour que le coin saisi suive (x,y). Accrochage distance-gated. */
+    updateSelectionRotate(x: number, y: number) {
+        const s = this._rotateSession
+        if (!s) return
+        s.lastX = x; s.lastY = y
+        const raw = Math.atan2(y - s.pivot.y, x - s.pivot.x) - s.startAngle
+        const d = Math.hypot(x - s.pivot.x, y - s.pivot.y)
+        const rSnap = Engine.HIT.ROTATE_SNAP_PX / this._viewTransform.scale
+        const target = snapRotation(raw, d, rSnap)
+        const delta = target - s.angle
+        if (Math.abs(delta) < 1e-9) { this.draw(); return }
+        for (const id of s.ids) {
+            const shape = this._shapes.find(sh => sh.id === id)
+            if (shape) shape.rotate(delta, s.pivot)
+        }
+        s.angle = target
+        this._markGeometryDirty()
+        this.draw()
+    }
+
+    /** Termine la session de rotation : pousse une entrée d'historique si l'angle a changé. */
+    endSelectionRotate() {
+        const s = this._rotateSession
+        this._rotateSession = null
+        if (!s) return
+        if (Math.abs(s.angle) < 1e-4) return
+        this._history.push({type: 'rotate', ids: s.ids, angle: s.angle, pivot: s.pivot})
         this._redoStack = []
         this._safeSave()
     }
