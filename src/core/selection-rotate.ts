@@ -10,6 +10,19 @@ export function rotatePoint(p: Point, angle: number, pivot: Point): Point {
   }
 }
 
+/** Pas d'accrochage angulaire : 15°. */
+export const ROTATE_SNAP_STEP = Math.PI / 12
+
+/**
+ * Accrochage angulaire « distance-gated » (façon Tinkercad) :
+ * - curseur à `distToPivot < snapRadius` → angle quantifié au multiple de 15° le plus proche ;
+ * - sinon → angle libre.
+ */
+export function snapRotation(angle: number, distToPivot: number, snapRadius: number): number {
+  if (distToPivot >= snapRadius) return angle
+  return Math.round(angle / ROTATE_SNAP_STEP) * ROTATE_SNAP_STEP
+}
+
 /** AABB d'une boîte (x,y,w,h) tournée de `angle` autour de son coin (x,y). */
 export function rotatedRectAABB(x: number, y: number, w: number, h: number, angle: number): Bounds {
   const pivot = {x, y}

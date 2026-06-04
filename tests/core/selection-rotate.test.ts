@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest'
-import {rotatePoint, rotatedRectAABB} from '../../src/core/selection-rotate'
+import {rotatePoint, rotatedRectAABB, snapRotation} from '../../src/core/selection-rotate'
 
 describe('rotatePoint', () => {
   it('tourne de 90° autour de l\'origine', () => {
@@ -31,5 +31,20 @@ describe('rotatedRectAABB', () => {
     expect(b.maxX).toBeCloseTo(0)
     expect(b.minY).toBeCloseTo(0)
     expect(b.maxY).toBeCloseTo(10)
+  })
+})
+
+describe('snapRotation (distance-gated 15°)', () => {
+  const R = 60
+  it('libre quand le curseur est loin du pivot', () => {
+    const a = 0.5 // ~28.6°, pas un multiple de 15
+    expect(snapRotation(a, 200, R)).toBeCloseTo(a)
+  })
+  it('quantifie à 15° quand le curseur est proche du pivot', () => {
+    // 0.5 rad ≈ 28.6° → multiple de 15° le plus proche : 30° = π/6
+    expect(snapRotation(0.5, 10, R)).toBeCloseTo(Math.PI / 6)
+  })
+  it('quantifie les angles négatifs', () => {
+    expect(snapRotation(-Math.PI / 12 + 0.01, 0, R)).toBeCloseTo(-Math.PI / 12)
   })
 })
