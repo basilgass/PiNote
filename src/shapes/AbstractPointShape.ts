@@ -1,6 +1,7 @@
 import {AbstractShape} from "./AbstractShape"
 import {PointBasedShape} from "./Adaptable"
 import {Point} from "./GeometryTypes"
+import {rotatePoint} from "../core/selection-rotate"
 
 /**
  * Base pour toutes les shapes créées via le protocole point-based unifié.
@@ -44,6 +45,14 @@ export abstract class AbstractPointShape extends AbstractShape implements PointB
             p.y = pivot.y + (p.y - pivot.y) * factor
         }
         this.width *= factor
+        this._syncFromPoints()
+    }
+
+    rotate(angle: number, pivot: Point): void {
+        for (const p of this._points) {
+            const r = rotatePoint(p, angle, pivot)
+            p.x = r.x; p.y = r.y
+        }
         this._syncFromPoints()
     }
 
