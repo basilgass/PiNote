@@ -45,6 +45,10 @@ export class Group implements Adaptable {
         for (const c of this.children) c.scale(factor, pivot)
     }
 
+    rotate(angle: number, pivot: Point): void {
+        for (const c of this.children) c.rotate(angle, pivot)
+    }
+
     getBounds(): Bounds | null {
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
         for (const c of this.children) {

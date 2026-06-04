@@ -6,6 +6,7 @@ import {Circle} from '../../src/shapes/Circle'
 import {Arc} from '../../src/shapes/Arc'
 import {Stroke} from '../../src/shapes/Stroke'
 import {Rectangle} from '../../src/shapes/Rectangle'
+import {Group} from '../../src/shapes/Group'
 
 describe('Line.rotate (défaut point-based)', () => {
   it('tourne les extrémités de 90° autour de l\'origine', () => {
@@ -96,5 +97,18 @@ describe('Rectangle.rotate (override 2pts)', () => {
     // une des dimensions s'effondrerait.
     expect(after.maxX - after.minX).toBeCloseTo((before.maxX - before.minX) * 2)
     expect(after.maxY - after.minY).toBeCloseTo((before.maxY - before.minY) * 2)
+  })
+})
+
+describe('Group.rotate', () => {
+  it('propage la rotation aux enfants avec le même pivot', () => {
+    const a = new Line({x1: 0, y1: 0, x2: 10, y2: 0})
+    const b = new Line({x1: 0, y1: 10, x2: 10, y2: 10})
+    const g = new Group([a, b], {id: 'group-test'})
+    g.rotate(Math.PI / 2, {x: 0, y: 0})
+    expect(a.x2).toBeCloseTo(0)
+    expect(a.y2).toBeCloseTo(10)
+    expect(b.x1).toBeCloseTo(-10)
+    expect(b.y1).toBeCloseTo(0)
   })
 })
