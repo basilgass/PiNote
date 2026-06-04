@@ -5,6 +5,7 @@ import {Segment} from '../../src/shapes/Segment'
 import {Circle} from '../../src/shapes/Circle'
 import {Arc} from '../../src/shapes/Arc'
 import {Stroke} from '../../src/shapes/Stroke'
+import {Rectangle} from '../../src/shapes/Rectangle'
 
 describe('Line.rotate (défaut point-based)', () => {
   it('tourne les extrémités de 90° autour de l\'origine', () => {
@@ -68,5 +69,32 @@ describe('Stroke.rotate', () => {
     expect(s.points[1].x).toBeCloseTo(0)
     expect(s.points[1].y).toBeCloseTo(10)
     expect(s.points[1].pressure).toBeCloseTo(0.7)
+  })
+})
+
+describe('Rectangle.rotate (override 2pts)', () => {
+  it('reste un rectangle de mêmes dimensions après rotation de 90°', () => {
+    // 2pts : arête horizontale longueur 10, hauteur w=6
+    const r = new Rectangle({p1: {x: 0, y: 0}, p2: {x: 10, y: 0}, w: 6})
+    const b0 = r.getBounds()!
+    expect(b0.maxX - b0.minX).toBeCloseTo(10)
+    expect(b0.maxY - b0.minY).toBeCloseTo(6)
+    r.rotate(Math.PI / 2, {x: 0, y: 0})
+    const b1 = r.getBounds()!
+    // après 90° les dimensions de la bbox sont échangées (10 de haut, 6 de large)
+    expect(b1.maxX - b1.minX).toBeCloseTo(6)
+    expect(b1.maxY - b1.minY).toBeCloseTo(10)
+  })
+
+  it('scale APRÈS rotation ne ré-aplatit pas (le 2pts sync est court-circuité)', () => {
+    const r = new Rectangle({p1: {x: 0, y: 0}, p2: {x: 10, y: 0}, w: 6})
+    r.rotate(Math.PI / 4, {x: 0, y: 0})   // 45° : plus aucune arête alignée aux axes
+    const before = r.getBounds()!
+    r.scale(2, {x: 0, y: 0})
+    const after = r.getBounds()!
+    // la bbox (tournée) double dans les deux directions ; si le sync ré-aplatissait,
+    // une des dimensions s'effondrerait.
+    expect(after.maxX - after.minX).toBeCloseTo((before.maxX - before.minX) * 2)
+    expect(after.maxY - after.minY).toBeCloseTo((before.maxY - before.minY) * 2)
   })
 })
