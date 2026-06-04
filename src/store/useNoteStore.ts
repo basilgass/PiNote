@@ -314,10 +314,14 @@ export const useNoteStore = defineStore('note', () => {
     syncFromEngine()
   }
 
-  /** Change le mode de transformation. La rotation est désactivée à l'étape 5 (no-op). */
+  /** Change le mode de transformation de la sélection (resize ⇄ rotate). */
   function setSelectionTransformMode(mode: 'resize' | 'rotate') {
-    if (mode === 'rotate') return
     selectionTransformMode.value = mode
+  }
+
+  /** Bascule resize ⇄ rotate (bouton mode de la barre flottante). */
+  function toggleSelectionTransformMode() {
+    selectionTransformMode.value = selectionTransformMode.value === 'resize' ? 'rotate' : 'resize'
   }
 
   /** Bascule le pivot du redimensionnement entre coin opposé et centre. */
@@ -764,7 +768,7 @@ export const useNoteStore = defineStore('note', () => {
     selectionBounds, selectionInteracting, refreshSelectionBounds,
     deleteSelection, duplicateSelection,
     selectionHasGroup, groupSelection, ungroupSelection,
-    selectionTransformMode, selectionPivotMode, setSelectionTransformMode, toggleSelectionPivotMode,
+    selectionTransformMode, selectionPivotMode, setSelectionTransformMode, toggleSelectionTransformMode, toggleSelectionPivotMode,
     reorderSelection, reorderTopLevel,
     toggleLayerVisibility,
     // Canvas
