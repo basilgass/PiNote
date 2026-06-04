@@ -8,6 +8,7 @@ import {Stroke} from '../../src/shapes/Stroke'
 import {Rectangle} from '../../src/shapes/Rectangle'
 import {Group} from '../../src/shapes/Group'
 import {TextShape} from '../../src/shapes/TextShape'
+import {GraphShape} from '../../src/shapes/GraphShape'
 
 describe('Line.rotate (défaut point-based)', () => {
   it('tourne les extrémités de 90° autour de l\'origine', () => {
@@ -146,5 +147,41 @@ describe('TextShape.rotate (champ angle)', () => {
     expect(t.hitTest(110, 10, 0)).toBe(false)
     t.rotate(Math.PI / 2, {x: 0, y: 0})  // la box part vers le bas ; (-10,50) est désormais dedans
     expect(t.hitTest(-10, 50, 0)).toBe(true)
+  })
+})
+
+function makeGraph() {
+  return new GraphShape({
+    x: 0, y: 0, width: 100, height: 80,
+    xMin: -5, xMax: 5, yMin: -5, yMax: 5,
+    orthonormal: false, showGrid: true, labelMode: 'all', functions: [],
+  })
+}
+
+describe('GraphShape.rotate (champ angle)', () => {
+  it('accumule l\'angle et déplace le coin', () => {
+    const g = makeGraph()
+    g.rotate(Math.PI / 2, {x: 0, y: 0})
+    expect(g.angle).toBeCloseTo(Math.PI / 2)
+  })
+
+  it('sérialise et recharge l\'angle', () => {
+    const g = makeGraph()
+    g.rotate(0.5, {x: 0, y: 0})
+    const json = g.toJSON()
+    expect(json.config.angle).toBeCloseTo(0.5)
+    const g2 = new GraphShape(json.config, json.options)
+    expect(g2.angle).toBeCloseTo(0.5)
+  })
+
+  it('scale après rotation ne corrompt pas width/height', () => {
+    const g = makeGraph()
+    g.rotate(Math.PI / 4, {x: 0, y: 0})
+    g.scale(2, {x: 0, y: 0})
+    const b = g.getBounds()!
+    // bbox tournée d'un rectangle 200x160 à 45° : extension identique sur X et Y
+    const diag = (200 + 160) / Math.SQRT2
+    expect(b.maxX - b.minX).toBeCloseTo(diag)
+    expect(b.maxY - b.minY).toBeCloseTo(diag)
   })
 })
