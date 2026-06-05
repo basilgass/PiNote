@@ -1,9 +1,10 @@
 <script lang="ts" setup>
 import {computed, ref} from 'vue'
 import {useNoteStore} from '../../store/useNoteStore'
+import {Group} from '../../shapes/Group'
 import PiIcon from './PiIcon.vue'
 import Popover from './Popover.vue'
-import ColorPalette from './ColorPalette.vue'
+import SelectionProperties from './SelectionProperties.vue'
 
 const store = useNoteStore()
 
@@ -19,8 +20,7 @@ const style = computed(() => {
   return {left: `${left}px`, top: `${top}px`}
 })
 
-// Bouton transform : tap = cycle le pivot (corner ⇄ center). Le type scale/rotate
-// (rotation déférée) n'a pas de contrôle pour l'instant.
+// Bouton transform : tap = cycle le pivot (corner ⇄ center).
 const pivotIcon = computed(() => store.selectionPivotMode === 'corner' ? 'pivot-corner' : 'pivot-center')
 const pivotTitle = computed(() =>
   store.selectionPivotMode === 'corner'
@@ -36,19 +36,38 @@ const modeTitle = computed(() =>
     : 'Mode redimensionner (toucher pour tourner)'
 )
 
-// Menu (bottom-sheet) : actions secondaires, extensible.
-const menuOpen = ref(false)
-const paletteOpen = ref(false)
-
-/** Ouvre la palette de couleur de la sélection (ferme le menu). */
-function openPalette() {
-  menuOpen.value = false
-  paletteOpen.value = true
+// Bouton groupe intelligent (option a) : Grouper dès ≥2, Dégrouper si exactement un groupe.
+const groupAction = computed<'group' | 'ungroup' | null>(() => {
+  const n = store.selectedIds.length
+  if (n === 1 && store.selectionHasGroup) return 'ungroup'
+  if (n >= 2) return 'group'
+  return null
+})
+function runGroup() {
+  if (groupAction.value === 'group') store.groupSelection()
+  else if (groupAction.value === 'ungroup') store.ungroupSelection()
 }
 
-/** Exécute une action de menu puis ferme le menu. */
-function run(fn: () => void) {
-  fn()
+// En-tête du popover : libellé du type / nombre.
+function shapeTypeLabel(): string {
+  const ids = store.selectedIds
+  if (ids.length !== 1) return `${ids.length} objets`
+  const s = store.shapes.find(sh => sh.id === ids[0])
+  if (!s) return '1 objet'
+  if (s instanceof Group) return 'Groupe'
+  const map: Record<string, string> = {
+    pen: 'Tracé', highlighter: 'Tracé', line: 'Ligne', segment: 'Segment',
+    vector: 'Vecteur', circle: 'Cercle', rectangle: 'Rectangle',
+    polygon: 'Polygone', arc: 'Arc', text: 'Texte', graph: 'Graphique',
+  }
+  return map[s.tool] ?? 'Objet'
+}
+const headerLabel = computed(() => shapeTypeLabel())
+
+// Popover.
+const menuOpen = ref(false)
+function deleteAndClose() {
+  store.deleteSelection()
   menuOpen.value = false
 }
 </script>
@@ -60,95 +79,71 @@ function run(fn: () => void) {
     :style="style"
   >
     <!-- Mode : tap = bascule resize ⇄ rotation -->
-    <button
-      class="btn"
-      :class="{ 'btn-active': store.selectionTransformMode === 'rotate' }"
-      :title="modeTitle"
-      @click="store.toggleSelectionTransformMode()"
-    >
+    <button class="btn" :class="{ 'btn-active': store.selectionTransformMode === 'rotate' }" :title="modeTitle" @click="store.toggleSelectionTransformMode()">
       <PiIcon :icon="modeIcon" />
     </button>
-    <!-- Pivot : tap = cycle coin ⇄ centre (partagé resize/rotation) -->
-    <button
-      class="btn"
-      :title="pivotTitle"
-      @click="store.toggleSelectionPivotMode()"
-    >
+    <!-- Pivot : tap = cycle coin ⇄ centre -->
+    <button class="btn" :title="pivotTitle" @click="store.toggleSelectionPivotMode()">
       <PiIcon :icon="pivotIcon" />
     </button>
-    <!-- Dupliquer -->
+    <!-- Grouper / Dégrouper (intelligent, contextuel) -->
     <button
+      v-if="groupAction"
       class="btn"
-      title="Dupliquer la sélection"
-      @click="store.duplicateSelection()"
+      :title="groupAction === 'group' ? 'Grouper la sélection' : 'Dégrouper'"
+      @click="runGroup()"
     >
+      <PiIcon :icon="groupAction === 'group' ? 'group' : 'ungroup'" />
+    </button>
+    <!-- Dupliquer -->
+    <button class="btn" title="Dupliquer la sélection" @click="store.duplicateSelection()">
       <PiIcon icon="clone" />
     </button>
     <!-- Supprimer -->
-    <button
-      class="btn"
-      title="Supprimer la sélection"
-      @click="store.deleteSelection()"
-    >
+    <button class="btn" title="Supprimer la sélection" @click="store.deleteSelection()">
       <PiIcon icon="trash-can" />
     </button>
-    <!-- Menu (actions secondaires, extensible) -->
-    <button
-      class="btn"
-      title="Plus d'actions"
-      @click="menuOpen = true"
-    >
+    <!-- Menu -->
+    <button class="btn" title="Plus d'actions" @click="menuOpen = true">
       <PiIcon icon="ellipsis" />
     </button>
 
-    <Popover
-      v-model="menuOpen"
-      title="Actions"
-    >
-      <!-- Z-order -->
-      <button class="pn-menu-item" @click="run(() => store.reorderSelection('front'))">
-        <PiIcon icon="z-front" /><span>Premier plan</span>
-      </button>
-      <button class="pn-menu-item" @click="run(() => store.reorderSelection('forward'))">
-        <PiIcon icon="z-forward" /><span>Avancer</span>
-      </button>
-      <button class="pn-menu-item" @click="run(() => store.reorderSelection('backward'))">
-        <PiIcon icon="z-backward" /><span>Reculer</span>
-      </button>
-      <button class="pn-menu-item" @click="run(() => store.reorderSelection('back'))">
-        <PiIcon icon="z-back" /><span>Arrière-plan</span>
-      </button>
+    <Popover v-model="menuOpen">
+      <!-- En-tête : type / nombre + œil + dupliquer + supprimer -->
+      <div class="pn-sel-header">
+        <span class="pn-sel-title">{{ headerLabel }}</span>
+        <div class="pn-sel-header-actions">
+          <button
+            class="btn-icon"
+            :title="store.selectionAllHidden ? 'Afficher' : 'Masquer'"
+            @click="store.setSelectionVisibility(!store.selectionAllHidden)"
+          >
+            <PiIcon :icon="store.selectionAllHidden ? 'eye-slash' : 'eye'" />
+          </button>
+          <button class="btn-icon" title="Dupliquer" @click="store.duplicateSelection()">
+            <PiIcon icon="clone" />
+          </button>
+          <button class="btn-icon del" title="Supprimer" @click="deleteAndClose()">
+            <PiIcon icon="trash-can" />
+          </button>
+        </div>
+      </div>
 
-      <!-- Grouper / Dégrouper (contextuels) -->
-      <button
-        v-if="store.selectedIds.length >= 2"
-        class="pn-menu-item"
-        @click="run(() => store.groupSelection())"
-      >
-        <PiIcon icon="group" /><span>Grouper</span>
-      </button>
-      <button
-        v-if="store.selectionHasGroup"
-        class="pn-menu-item"
-        @click="run(() => store.ungroupSelection())"
-      >
-        <PiIcon icon="ungroup" /><span>Dégrouper</span>
-      </button>
+      <!-- Arrangement : z-order sur une ligne -->
+      <div class="pn-sel-arrange">
+        <span class="ts-label">Arrangement</span>
+        <div class="pn-sel-arrange-row">
+          <button class="btn-icon" title="Premier plan" @click="store.reorderSelection('front')"><PiIcon icon="z-front" /></button>
+          <button class="btn-icon" title="Avancer" @click="store.reorderSelection('forward')"><PiIcon icon="z-forward" /></button>
+          <button class="btn-icon" title="Reculer" @click="store.reorderSelection('backward')"><PiIcon icon="z-backward" /></button>
+          <button class="btn-icon" title="Arrière-plan" @click="store.reorderSelection('back')"><PiIcon icon="z-back" /></button>
+        </div>
+      </div>
 
-      <!-- Couleur de la sélection : palette complète (recolore via store.setColor) -->
-      <button
-        class="pn-menu-item"
-        @click="openPalette()"
-      >
-        <PiIcon icon="palette" /><span>Couleur de la sélection</span>
-      </button>
-    </Popover>
+      <div class="pn-sel-sep" />
 
-    <Popover
-      v-model="paletteOpen"
-      title="Couleur de la sélection"
-    >
-      <ColorPalette @picked="paletteOpen = false" />
+      <!-- Bloc propriétés contextuel -->
+      <SelectionProperties />
     </Popover>
   </div>
 </template>
