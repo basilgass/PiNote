@@ -87,7 +87,7 @@ Le BACKGROUND ne subit pas le `translate/scale` — il est rendu en coordonnées
 - `_pendingPoint: Point | null` — point en preview (commit au pointerup)
 - `_strokeStartTime` — t0 du tracé Stroke (pour `addPoint.t`)
 - `_selection: Set<string>` — sélection courante (multi ; getter `selectedShapeId` = unique si size 1)
-- `_history: HistoryEntry[]` — historique pour undo (`add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `recolor`)
+- `_history: HistoryEntry[]` — historique pour undo (`add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `props`)
 - `_selectionBox: SelectionBox | null` + `_selectionBoxKey: string | null` — OBB de sélection et clé d'ids associée (voir « Overlay de sélection »)
 - `_redoStack: HistoryEntry[]` — entrées rejouables après undo
 - `_eraseSession: {before, layer} | null` — session de gomme destructive en cours
@@ -144,6 +144,10 @@ beginSelectionScale(handle, pivotMode) / updateSelectionScale(x, y) / endSelecti
                              → session de redimensionnement annulable
 beginSelectionRotate(handle, pivotMode) / updateSelectionRotate(x, y) / endSelectionRotate()
                              → session de rotation annulable (accrochage 15° distance-gated)
+updateSelectionProps(patch)  → patch de propriétés sur les feuilles de la sélection, annulable en une entrée 'props'
+setSelectionColor(color)     → recolore le lot (délègue à updateSelectionProps)
+setSelectionHidden(hidden)   → affiche/masque les ids de premier niveau (non annulable)
+selectionLeaves()            → feuilles dessinables de la sélection (récursif dans les groupes)
 
 moveShape(id, dx, dy)        → translate shape + redessine + saveLocal
 duplicateShape(id)           → clone JSON + offset 15px + saveLocal
@@ -189,9 +193,11 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **Z-order + refonte de la barre (Phase 7) :** réordonnancement des éléments de premier niveau (l'ordre de `_shapes` = ordre de dessin, **fin = premier plan** ; le navigateur l'affiche **inversé**). Helper pur `src/core/z-order.ts` : `reorder(ids, selected, op)` (`op` ∈ `front`/`forward`/`backward`/`back`) + `moveItem(ids, dragId, targetId, placeBefore)` (glisser). `Engine.reorderSelection(op)` (boutons) / `reorderTopLevel(orderedIds)` (glisser) — tous deux annulables via `bulk` (sélection inchangée, `selAfter = selBefore`) ; `_applyOrder(ids)` reconstruit `_shapes` à partir d'une permutation d'ids. **Navigateur** : poignée `grip` sur les lignes de premier niveau + glisser **pointer-based** (tactile, `touch-action:none`, `document.elementFromPoint` + `data-nav-id`/`data-nav-depth` pour la cible) avec indicateur de dépôt (`.nav-drop-before`/`.nav-drop-after`) ; conversion ordre d'affichage→dessin (`.reverse()`) avant `reorderTopLevel`. **Barre flottante refondue** `|transform|duplicate|delete|menu|` : `transform` = tap cycle le pivot ; `menu` = bottom-sheet (`Popover.vue`) avec z-order (4), grouper/dégrouper (contextuels) et couleur commune (réservée, étape 8). Icônes `z-front`/`z-forward`/`z-backward`/`z-back`/`grip`/`ellipsis`/`palette`. **Hors périmètre (étape 7b future)** : entrer/sortir d'un groupe par glisser.
 
+**Édition de la sélection (2026-06-05) :** la barre devient `|mode|pivot|groupe*|duplicate|delete|menu|`. Le bouton **groupe** est intelligent (Grouper dès ≥2 éléments, Dégrouper si la sélection est exactement un groupe, masqué pour un objet unique non-groupe). Le `menu` (`Popover`) est restructuré : **en-tête** (libellé du type d'objet ou « N objets » + œil afficher/masquer + dupliquer + supprimer), **arrangement** z-order sur une ligne, puis le bloc `SelectionProperties.vue`. Ce bloc édite, selon le cas : objet unique → couleur + épaisseur + style de trait + (selon capacités) flèches/remplissage/secteur ; groupe ou multi → couleur + épaisseur + style + bouton Grouper/Dégrouper. Les valeurs hétérogènes s'affichent **indéterminées** (rien de surligné, slider neutre). Mécanique : `Engine.updateSelectionProps(patch)` applique le patch à toutes les **feuilles** (récursif dans les groupes) en **une** entrée d'historique `props` ; `setSelectionColor` y délègue. Lecture des valeurs communes : module pur `src/core/selection-props.ts` (`collectLeaves`, `commonProps`) exposé via `store.selectionCommon`/`selectedSingleShape`/`selectionAllHidden`. L'œil (`setSelectionHidden`) agit sur les ids de premier niveau, **non annulable** (comme `toggleVisibility`). Couleur/épaisseur réutilisent `ColorSelector`/`WidthSelector` ; styles de trait/flèche/remplissage réutilisent les classes `ToolOptions`. **Hors scope** : verrouillage des figures (aucune infra `locked` au niveau figure).
+
 **LocalStorage :** sauvegarde automatique à chaque finalisation de shape (via `_commitCurrentShape`), `moveShape`, `duplicateShape`, `destroyById`. Rollback silencieux si erreur.
 
-**Undo/Redo :** historique typé (`HistoryEntry` : `add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `recolor`). `undo()` dépile `_history` et inverse l'entrée (retire la shape pour `'add'` ; restaure `before` pour `'erase'` ; `before`/`selBefore` pour `'bulk'` ; translate inverse + re-sélection pour `'move'` ; `scale(1/factor, pivot)` + re-sélection pour `'scale'` ; `rotate(-angle, pivot)` + re-sélection pour `'rotate'` ; couleur d'avant pour `'recolor'`), puis l'empile sur `_redoStack`. `redo()` fait l'inverse. Undo/redo invalident `_selectionBoxKey` → l'OBB est recalculée en AABB. Toute nouvelle action vide `_redoStack`.
+**Undo/Redo :** historique typé (`HistoryEntry` : `add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `props`). `undo()` dépile `_history` et inverse l'entrée (retire la shape pour `'add'` ; restaure `before` pour `'erase'` ; `before`/`selBefore` pour `'bulk'` ; translate inverse + re-sélection pour `'move'` ; `scale(1/factor, pivot)` + re-sélection pour `'scale'` ; `rotate(-angle, pivot)` + re-sélection pour `'rotate'` ; `Object.assign(shape, before)` par changement + re-sélection pour `'props'`), puis l'empile sur `_redoStack`. `redo()` fait l'inverse. Undo/redo invalident `_selectionBoxKey` → l'OBB est recalculée en AABB. Toute nouvelle action vide `_redoStack`.
 
 ---
 
@@ -492,6 +498,9 @@ Si l'app hôte a déjà un Pinia actif, on le réutilise. Sinon on en crée un l
 | `selectionHasGroup` | `ref<boolean>` | Vrai si la sélection contient ≥ 1 groupe (active dégrouper) |
 | `selectionTransformMode` | `ref<'resize' \| 'rotate'>` | Type de transformation des poignées de coin |
 | `selectionPivotMode` | `ref<'corner' \| 'center'>` | Pivot du redimensionnement/rotation |
+| `selectionCommon` | `computed<EditableProps>` | Valeur commune (ou indéterminée) des propriétés des feuilles sélectionnées |
+| `selectedSingleShape` | `computed<Adaptable \| null>` | La shape si sélection unique non-groupe (lecture des capacités) |
+| `selectionAllHidden` | `computed<boolean>` | Vrai si toutes les shapes de premier niveau sélectionnées sont masquées |
 | `canUndo / canRedo` | `ref<boolean>` | État de la pile undo/redo |
 | `layers` | `ref<LayerName[]>` | Noms des calques |
 | `backgroundState` | `ref<BackgroundState>` | Config du fond courant |
@@ -505,7 +514,7 @@ Si l'app hôte a déjà un Pinia actif, on le réutilise. Sinon on en crée un l
 - `setToolColor(c)` / `setToolWidth(w)` — met à jour et mémorise
 - `undo()` / `redo()` / `clearAll()`
 - `destroyShape(id)` / `toggleShapeVisibility(id)` / `highlightShape(id|null)`
-- **Sélection :** `selectMany(ids)` / `toggleInSelection(id)` / `clearSelection()` / `syncSelectionFromEngine()` / `refreshSelectionBounds()` (lit `engine.getSelectionBoxAABB()`) ; `deleteSelection()` / `duplicateSelection()` / `groupSelection()` / `ungroupSelection()` / `reorderSelection(op)` ; `setSelectionColor(color)` (recolore le lot, annulable) ; `setSelectionTransformMode(mode)` / `toggleSelectionTransformMode()` / `toggleSelectionPivotMode()`
+- **Sélection :** `selectMany(ids)` / `toggleInSelection(id)` / `clearSelection()` / `syncSelectionFromEngine()` / `refreshSelectionBounds()` (lit `engine.getSelectionBoxAABB()`) ; `deleteSelection()` / `duplicateSelection()` / `groupSelection()` / `ungroupSelection()` / `reorderSelection(op)` ; `setSelectionColor(color)` (recolore le lot, annulable) ; `updateSelectionProps(patch)` (édite couleur/épaisseur/style/… du lot, annulable en une entrée `props`) ; `setSelectionVisibility(hidden)` (œil, non annulable) ; `setSelectionTransformMode(mode)` / `toggleSelectionTransformMode()` / `toggleSelectionPivotMode()`
 - `updateShapeProps(id, patch)` — patch d'une shape existante
 - `toggleLayerVisibility(name)`
 - `setBackground(state)` / `setTitle(v)` / `setSnapGrid(state)`
@@ -592,10 +601,10 @@ Les composants sont organisés en sous-dossiers par domaine dans `src/vue/compon
 
 | Dossier | Contenu |
 |---|---|
-| `Sidebar/` | Composants de la barre latérale : `NoteSidebar`, `SidebarPanel*`, `ShapeProperties` |
+| `Sidebar/` | Composants de la barre latérale : `NoteSidebar`, `SidebarPanelNavigator`, `SidebarPanelCanvas`, `SidebarPanelLayers` |
 | `Widget/` | Dialogues et sous-composants des widgets : `WidgetDialog`, `GraphEditDialog`, `GraphPanel`, `TextEditDialog` |
 | `controls/` | Sélecteurs de contrôle réutilisables : `ToolSelector`, `ColorSelector`, `WidthSelector`, `LayerSelector` |
-| (racine) | Composants isolés et pages : `PiIcon`, `ToolHint`, `UtilityMenu`, `PageCard`, `PagePreview`, `PagesDialog`, `ZoomControls` |
+| (racine) | Composants isolés et pages : `PiIcon`, `ToolHint`, `UtilityMenu`, `PageCard`, `PagePreview`, `PagesDialog`, `ZoomControls`, `SelectionToolbar`, `SelectionProperties`, `Popover`, `ColorPalette` |
 
 ### `NoteCanvas.vue`
 
@@ -638,17 +647,17 @@ pointerleave/cancel → onPointerUp
 
 ### `NoteSidebar.vue`
 
-Shell accordéon uniquement (topbar + 4 sections). Chaque section délègue à un panel dédié.
+Shell accordéon : topbar + actions Fichier (Nouveau / Ouvrir / Enregistrer) + sections dépliables. Les sections à panel dédié délèguent à un composant ; Exporter et Zoom sont inline.
 
-| Panel | Fichier | Contenu |
+| Section | Source | Contenu |
 |---|---|---|
-| Navigation | `Sidebar/SidebarPanelNavigator.vue` | Arbre des formes (groupes dépliables), sync sélection bidirectionnelle, œil/suppr (remplace l'ancien `SidebarPanelHistory`) |
-| Canvas | `Sidebar/SidebarPanelCanvas.vue` | Titre, fond, snap, export |
-| Propriétés | `Sidebar/SidebarPanelProperties.vue` | `Sidebar/ShapeProperties` de la shape sélectionnée |
+| Exporter | inline | PNG écran / A4 (auto, portrait, paysage) + bascule aperçu de page |
+| Zoom | `ZoomControls` | slider zoom + %, fit/reset, formats A4 |
+| Document | `Sidebar/SidebarPanelCanvas.vue` | Titre, fond, snap |
 | Calques | `Sidebar/SidebarPanelLayers.vue` | Visibilité et opacité des calques |
-| Zoom | `Sidebar/SidebarPanelZoom.vue` | Boutons zoom/fit/reset |
+| Navigation | `Sidebar/SidebarPanelNavigator.vue` | Arbre des formes (groupes dépliables), sync sélection bidirectionnelle, œil/suppr (remplace l'ancien `SidebarPanelHistory`) |
 
-Tous les panels lisent et écrivent le store directement — aucun prop ni emit.
+Il n'y a plus de panneau « Propriétés » dans le sidebar (refonte canvas-first) : l'édition des propriétés d'une shape passe désormais par la barre flottante de sélection (cf. « Édition de la sélection »). Tous les panels lisent et écrivent le store directement — aucun prop ni emit.
 
 ### `NoteHistory.vue`
 
@@ -662,7 +671,8 @@ Composant autonome (non utilisé dans `NoteCanvas`). Panel fixe haut-droite, ré
 | `ColorSelector` | `controls/` | Palette + picker custom (`input[type=color]`) |
 | `WidthSelector` | `controls/` | Presets largeur selon outil actif |
 | `LayerSelector` | `controls/` | Sélecteur MAIN / LAYER |
-| `ShapeProperties` | `Sidebar/` | Formulaire de propriétés d'une shape sélectionnée |
+| `SelectionToolbar` | (racine) | Barre flottante de sélection (mode/pivot/groupe/dupliquer/supprimer/menu) |
+| `SelectionProperties` | (racine) | Bloc d'édition des propriétés de la sélection (objet/groupe/multi) dans le popover |
 | `GraphEditDialog` | `Widget/` | Dialogue d'édition de graphique |
 | `TextEditDialog` | `Widget/` | Dialogue d'édition de texte LaTeX |
 | `WidgetDialog` | `Widget/` | Conteneur générique pour dialogues de widget |
@@ -734,13 +744,13 @@ Vue lecture seule. Désérialise via `ShapeFactory.fromJSON`, zoom/pan mais pas 
 - **Pas de snap** pendant le tracé pour `pen`, `highlighter`, `text` ; pas de hover-snap pour `eraser`, `move`, `select` en plus
 - **Snaps cross-layer** autorisés si `layer = null`
 - **BACKGROUND** : jamais de transform canvas
-- **Undo/Redo** : historique typé (`add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `recolor`), toute nouvelle action vide le redo
+- **Undo/Redo** : historique typé (`add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `props`), toute nouvelle action vide le redo
 - **IDs** : compteur statique `ShapeFactory`, format `shape-N` — ne pas manuellement assigner sauf pour `fromJSON`
 - **Cache Stroke** : invalider via `addPoint` ou `translate`, jamais manuellement
 - **localStorage** clé par page `'pi_note_draft_<pageId>'`, index `'pi_note_index'` — rollback silencieux
 - **shallowRef** pour Engine dans NoteCanvas (éviter la réactivité profonde)
 - **Handles** : toujours en coordonnées monde, hit radius = 14px écran
-- **`canHaveArrows` / `canBeFilled`** : toujours déclarés comme `readonly` sur l'instance (pas de getter de prototype) — requis pour que Vue les détecte dans `ShapeProperties`
+- **`canHaveArrows` / `canBeFilled`** : toujours déclarés comme `readonly` sur l'instance (pas de getter de prototype) — requis pour que Vue les détecte dans `SelectionProperties`
 - **Pinia** : le store est initialisé dans `NoteCanvas.vue`. Tous les composants enfants appellent `useNoteStore()` sans argument — aucun prop drilling.
 - **Store en priorité** : dans les composants Vue de PiNote, toujours préférer `useNoteStore()` pour lire et écrire l'état partagé. Éviter les props et emits sauf pour des données vraiment locales au composant. Exemple : `ToolSelector` lit `store.tool.tool` et appelle `store.selectTool()` directement — pas de `modelValue` ni `@update`.
 

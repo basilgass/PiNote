@@ -1,7 +1,9 @@
 import {defineStore} from 'pinia'
-import {reactive, ref, shallowRef, watch} from 'vue'
+import {computed, reactive, ref, shallowRef, watch} from 'vue'
 import type {Engine} from '@core/Engine'
 import type {Adaptable, ShapePatch} from '../shapes/Adaptable'
+import {commonProps, type EditableProps} from '@core/selection-props'
+import {Group} from '../shapes/Group'
 import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
@@ -180,6 +182,19 @@ export const useNoteStore = defineStore('note', () => {
     refreshSelectionBounds()
   }
 
+  /** Applique un patch de propriétés à toute la sélection (annulable). */
+  function updateSelectionProps(patch: ShapePatch) {
+    engine.value?.updateSelectionProps(patch)
+    syncFromEngine()
+    refreshSelectionBounds()
+  }
+
+  /** Affiche/masque toutes les shapes sélectionnées. */
+  function setSelectionVisibility(hidden: boolean) {
+    engine.value?.setSelectionHidden(hidden)
+    syncFromEngine()
+  }
+
   /**
    * Point d'entrée unique de choix de couleur (ruban / palette).
    * Sélection active → recolore la sélection ; sinon → couleur de dessin courante.
@@ -258,6 +273,27 @@ export const useNoteStore = defineStore('note', () => {
   function refreshSelectionBounds() {
     selectionBounds.value = engine.value?.getSelectionBoxAABB() ?? null
   }
+
+  /** Valeur commune des propriétés éditables sur les feuilles de la sélection. */
+  const selectionCommon = computed<EditableProps>(() => {
+    void shapes.value            // dépendance réactive
+    void selectedIds.value       // dépendance réactive
+    return commonProps(engine.value?.selectionLeaves() ?? [])
+  })
+
+  /** La shape si la sélection est un objet unique non-groupe, sinon null (pour ses capacités). */
+  const selectedSingleShape = computed<Adaptable | null>(() => {
+    if (selectedIds.value.length !== 1) return null
+    const s = shapes.value.find(sh => sh.id === selectedIds.value[0])
+    return s && !(s instanceof Group) ? s : null
+  })
+
+  /** Vrai si toutes les shapes de premier niveau sélectionnées sont masquées. */
+  const selectionAllHidden = computed<boolean>(() => {
+    const ids = selectedIds.value
+    if (ids.length === 0) return false
+    return ids.every(id => shapes.value.find(s => s.id === id)?.hidden === true)
+  })
 
   /** Resynchronise selectedIds + selectedShapeId + bbox depuis l'état de l'engine. */
   function syncSelectionFromEngine() {
@@ -768,6 +804,8 @@ export const useNoteStore = defineStore('note', () => {
     selectionBounds, selectionInteracting, refreshSelectionBounds,
     deleteSelection, duplicateSelection,
     selectionHasGroup, groupSelection, ungroupSelection,
+    updateSelectionProps, setSelectionVisibility,
+    selectionCommon, selectedSingleShape, selectionAllHidden,
     selectionTransformMode, selectionPivotMode, setSelectionTransformMode, toggleSelectionTransformMode, toggleSelectionPivotMode,
     reorderSelection, reorderTopLevel,
     toggleLayerVisibility,

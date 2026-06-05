@@ -23,6 +23,7 @@ import {
   boxFromBounds, boxCorners, boxCenter, oppositeCorner, boxAABB, hitBoxCorner,
   translateBox, scaleBox, rotateBox, type SelectionBox,
 } from "@core/selection-box"
+import {collectLeaves} from "@core/selection-props"
 import {reorder, type ZOrderOp} from "@core/z-order"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
@@ -69,7 +70,7 @@ type HistoryEntry =
     | { type: 'move'; ids: string[]; dx: number; dy: number }
     | { type: 'scale'; ids: string[]; factor: number; pivot: Point }
     | { type: 'rotate'; ids: string[]; angle: number; pivot: Point }
-    | { type: 'recolor'; changes: { shape: Adaptable; before: string; after: string }[]; ids: string[] }
+    | { type: 'props'; changes: { shape: Adaptable; before: Record<string, any>; after: Record<string, any> }[]; ids: string[] }
 
 export class Engine {
     public bezier = false // toggle global
@@ -960,30 +961,56 @@ export class Engine {
     }
 
     /**
-     * Applique une couleur à toute la sélection, récursivement dans les groupes
-     * (seules les feuilles se dessinent). Annulable. No-op si rien ne change.
+     * Applique un patch à toutes les feuilles de la sélection (récursif dans les
+     * groupes), annulable en une seule entrée d'historique. No-op si rien ne change.
      */
-    setSelectionColor(color: string): void {
+    updateSelectionProps(patch: ShapePatch): void {
         if (this._selection.size === 0) return
-        const leaves: Adaptable[] = []
-        const collect = (s: Adaptable) => {
-            if (s instanceof Group) s.children.forEach(collect)
-            else leaves.push(s)
+        const leaves = collectLeaves(this._shapes, this._selection)
+        const keys = Object.keys(patch) as (keyof ShapePatch)[]
+        const changes: { shape: Adaptable; before: Record<string, any>; after: Record<string, any> }[] = []
+        for (const shape of leaves) {
+            const before: Record<string, any> = {}
+            const after: Record<string, any> = {}
+            for (const k of keys) {
+                const nv = (patch as any)[k]
+                if ((shape as any)[k] !== nv) {
+                    before[k] = (shape as any)[k]
+                    after[k] = nv
+                }
+            }
+            if (Object.keys(after).length > 0) {
+                Object.assign(shape, after)
+                changes.push({shape, before, after})
+            }
         }
-        for (const id of this._selection) {
-            const shape = this._shapes.find(s => s.id === id)
-            if (shape) collect(shape)
-        }
-        const changes = leaves
-            .filter(s => s.color !== color)
-            .map(s => ({shape: s, before: s.color, after: color}))
         if (changes.length === 0) return
-        for (const c of changes) c.shape.color = color
-        this._history.push({type: 'recolor', changes, ids: [...this._selection]})
+        this._history.push({type: 'props', changes, ids: [...this._selection]})
         this._redoStack = []
         this.draw()
         this._drawSelectionOverlay()
         this._safeSave()
+    }
+
+    /** Applique une couleur à toute la sélection (via le chemin générique). Annulable. */
+    setSelectionColor(color: string): void {
+        this.updateSelectionProps({color})
+    }
+
+    /** Affiche/masque toutes les shapes de premier niveau sélectionnées. Non annulable (cf. toggleVisibility). */
+    setSelectionHidden(hidden: boolean): void {
+        if (this._selection.size === 0) return
+        for (const id of this._selection) {
+            const shape = this._shapes.find(s => s.id === id)
+            if (shape) shape.hidden = hidden
+        }
+        this.draw()
+        this._safeSave()
+    }
+
+    /** Feuilles dessinables de la sélection (récursif dans les groupes). */
+    selectionLeaves(): Adaptable[] {
+        return collectLeaves(this._shapes, this._selection)
     }
 
     resetState() {
@@ -1226,8 +1253,8 @@ export class Engine {
                 if (shape) shape.rotate(-entry.angle, entry.pivot)
             }
             this._selection = new Set(entry.ids)
-        } else if (entry.type === 'recolor') {
-            for (const c of entry.changes) c.shape.color = c.before
+        } else if (entry.type === 'props') {
+            for (const c of entry.changes) Object.assign(c.shape, c.before)
             this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.before.slice()
@@ -1269,8 +1296,8 @@ export class Engine {
                 if (shape) shape.rotate(entry.angle, entry.pivot)
             }
             this._selection = new Set(entry.ids)
-        } else if (entry.type === 'recolor') {
-            for (const c of entry.changes) c.shape.color = c.after
+        } else if (entry.type === 'props') {
+            for (const c of entry.changes) Object.assign(c.shape, c.after)
             this._selection = new Set(entry.ids)
         } else {
             this._shapes = entry.after.slice()
