@@ -17,7 +17,7 @@ import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
 import {pickShapesInRect, unionBounds} from "@core/selection-pick"
-import {handleCorners, scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
+import {scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
 import {snapRotation} from "@core/selection-rotate"
 import {
   boxFromBounds, boxCorners, boxCenter, oppositeCorner, boxAABB, hitBoxCorner,
@@ -1668,10 +1668,8 @@ export class Engine {
         this._drawMultiSelection()
     }
 
-    /** Rendu de la sélection multiple : contours par objet + bbox de groupe + poignée ✛. */
+    /** Rendu de la sélection multiple : contours par objet + boîte de groupe orientée + poignées. */
     private _drawMultiSelection() {
-        const bounds = this.getSelectionBounds()
-        if (!bounds) return
         const {x: tx, y: ty, scale} = this._viewTransform
         const ctx = this.overlay.ctx
         ctx.save()
@@ -1679,17 +1677,16 @@ export class Engine {
         ctx.scale(scale, scale)
         // Contours individuels (plus fins, pour montrer ce qui est inclus).
         this._outlineShapes(ctx, this._selection, scale)
-        // Bbox de groupe.
-        const pad = Engine.HIT.SELECTION_PAD_PX / scale
-        const x = bounds.minX - pad
-        const y = bounds.minY - pad
-        const w = bounds.maxX - bounds.minX + pad * 2
-        const h = bounds.maxY - bounds.minY + pad * 2
-        ctx.strokeStyle = Engine.COLORS.SELECTION
-        ctx.lineWidth = 1.5 / scale
-        ctx.setLineDash([])
-        ctx.strokeRect(x, y, w, h)
-        this._drawResizeHandles(ctx, bounds, scale)
+        // Boîte de groupe orientée (OBB).
+        const box = this._selectionBox
+        if (box) {
+            const pad = Engine.HIT.SELECTION_PAD_PX / scale
+            ctx.strokeStyle = Engine.COLORS.SELECTION
+            ctx.lineWidth = 1.5 / scale
+            ctx.setLineDash([])
+            this._strokeBoxPath(ctx, box, pad)
+            this._drawResizeHandles(ctx, box, scale)
+        }
         if (this._rotateSession) this._drawRotationGuide(ctx, scale)
         ctx.restore()
     }
@@ -1712,11 +1709,23 @@ export class Engine {
         ctx.setLineDash([])
     }
 
-    /** Dessine 4 poignées carrées blanches aux coins de la bbox (ctx déjà transformé pan/zoom). */
-    private _drawResizeHandles(ctx: CanvasRenderingContext2D, bounds: Bounds, scale: number) {
+    /** Trace le contour (4 coins tournés) de l'OBB étendue de `pad`. ctx déjà transformé pan/zoom. */
+    private _strokeBoxPath(ctx: CanvasRenderingContext2D, box: SelectionBox, pad: number) {
+        const c = boxCorners(box, pad)
+        ctx.beginPath()
+        ctx.moveTo(c.tl.x, c.tl.y)
+        ctx.lineTo(c.tr.x, c.tr.y)
+        ctx.lineTo(c.br.x, c.br.y)
+        ctx.lineTo(c.bl.x, c.bl.y)
+        ctx.closePath()
+        ctx.stroke()
+    }
+
+    /** Dessine 4 poignées carrées blanches aux coins (tournés) de l'OBB (ctx déjà transformé pan/zoom). */
+    private _drawResizeHandles(ctx: CanvasRenderingContext2D, box: SelectionBox, scale: number) {
         const pad = Engine.HIT.SELECTION_PAD_PX / scale
         const r = Engine.HIT.HANDLE_RADIUS_PX / scale
-        const corners = handleCorners(bounds, pad)
+        const corners = boxCorners(box, pad)
         ctx.setLineDash([])
         ctx.fillStyle = 'white'
         ctx.strokeStyle = Engine.COLORS.SELECTION
@@ -1771,29 +1780,24 @@ export class Engine {
         ctx.restore()
     }
 
-    /** Rendu de la sélection unique : bbox seule (actions via la barre flottante). */
+    /** Rendu de la sélection unique : boîte orientée seule (actions via la barre flottante). */
     private _drawSingleSelection(id: string) {
         const shape = this._shapes.find(s => s.id === id) as AbstractShape | undefined
         if (!shape) return
-        const bounds = shape.getBounds()
-        if (!bounds) return
+        const box = this._selectionBox
+        if (!box) return
         const {x: tx, y: ty, scale} = this._viewTransform
         const ctx = this.overlay.ctx
         ctx.save()
         ctx.translate(tx, ty)
         ctx.scale(scale, scale)
         const pad = Engine.HIT.SELECTION_PAD_PX / scale
-        const x = bounds.minX - pad
-        const y = bounds.minY - pad
-        const w = bounds.maxX - bounds.minX + pad * 2
-        const h = bounds.maxY - bounds.minY + pad * 2
-
         ctx.strokeStyle = Engine.COLORS.SELECTION
         ctx.lineWidth = 1.5 / scale
         ctx.setLineDash([5 / scale, 4 / scale])
-        ctx.strokeRect(x, y, w, h)
+        this._strokeBoxPath(ctx, box, pad)
         ctx.setLineDash([])
-        this._drawResizeHandles(ctx, bounds, scale)
+        this._drawResizeHandles(ctx, box, scale)
         if (this._rotateSession) this._drawRotationGuide(ctx, scale)
         ctx.restore()
     }
