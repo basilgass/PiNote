@@ -1835,6 +1835,44 @@
   color: #fff;
 }
 
+/* ── Popover de sélection : en-tête + arrangement + bloc propriétés ───────── */
+.pn-sel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 8px;
+}
+.pn-sel-title {
+  font-weight: 600;
+  color: var(--pn-text);
+}
+.pn-sel-header-actions {
+  display: flex;
+  gap: 4px;
+}
+.pn-sel-arrange {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px;
+}
+.pn-sel-arrange-row {
+  display: flex;
+  gap: 6px;
+}
+.pn-sel-sep {
+  height: 1px;
+  background: var(--pn-border);
+  margin: 8px 0;
+}
+.pn-sel-props {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* === Ruban de couleur : 6 swatches (5 base + custom) collés au-dessus du dock === */
 .color-ribbon {
   display: flex;
