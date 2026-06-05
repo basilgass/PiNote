@@ -254,9 +254,9 @@ export const useNoteStore = defineStore('note', () => {
     syncSelectionFromEngine()
   }
 
-  /** Recalcule la bbox de groupe (coords monde) depuis l'engine. */
+  /** Recalcule la bbox de la barre flottante : AABB englobante de l'OBB de sélection. */
   function refreshSelectionBounds() {
-    selectionBounds.value = engine.value?.getSelectionBounds() ?? null
+    selectionBounds.value = engine.value?.getSelectionBoxAABB() ?? null
   }
 
   /** Resynchronise selectedIds + selectedShapeId + bbox depuis l'état de l'engine. */
