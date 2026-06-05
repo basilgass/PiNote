@@ -87,7 +87,8 @@ Le BACKGROUND ne subit pas le `translate/scale` — il est rendu en coordonnées
 - `_pendingPoint: Point | null` — point en preview (commit au pointerup)
 - `_strokeStartTime` — t0 du tracé Stroke (pour `addPoint.t`)
 - `_selection: Set<string>` — sélection courante (multi ; getter `selectedShapeId` = unique si size 1)
-- `_history: HistoryEntry[]` — historique pour undo (`{type:'add', shape}` ou `{type:'erase', before, after}`)
+- `_history: HistoryEntry[]` — historique pour undo (`add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `recolor`)
+- `_selectionBox: SelectionBox | null` + `_selectionBoxKey: string | null` — OBB de sélection et clé d'ids associée (voir « Overlay de sélection »)
 - `_redoStack: HistoryEntry[]` — entrées rejouables après undo
 - `_eraseSession: {before, layer} | null` — session de gomme destructive en cours
 - `_viewTransform` — `{x, y, scale}`
@@ -132,14 +133,17 @@ highlightShape(id)           → sélection unique + overlay
 clearHighlight()             → efface overlay
 selectMany / toggleSelection / clearSelection / isSelected
 selectInRect(rect, additive) → marquee « qui touche »
-getSelectionBounds()         → bbox de groupe (union)
+getSelectionBounds()         → bbox de groupe (union, AABB)
+getSelectionBoxAABB()        → AABB englobante de l'OBB de sélection (positionne la barre flottante)
 isOverSelection(x, y)        → point dans la bbox de groupe
 translateSelection(dx, dy)   → déplace tout le lot
 deleteSelection() / duplicateSelection() → actions du lot (annulables)
 drawMarquee(rect|null)       → rectangle de marquee + aperçu live
-hitSelectionHandle(x, y)     → coin de poignée sous (x,y) : 'tl'|'tr'|'bl'|'br'|null
+hitSelectionHandle(x, y)     → coin de poignée (OBB) sous (x,y) : 'tl'|'tr'|'bl'|'br'|null
 beginSelectionScale(handle, pivotMode) / updateSelectionScale(x, y) / endSelectionScale()
                              → session de redimensionnement annulable
+beginSelectionRotate(handle, pivotMode) / updateSelectionRotate(x, y) / endSelectionRotate()
+                             → session de rotation annulable (accrochage 15° distance-gated)
 
 moveShape(id, dx, dy)        → translate shape + redessine + saveLocal
 duplicateShape(id)           → clone JSON + offset 15px + saveLocal
@@ -167,7 +171,7 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **Guide de page (mise en page) :** `_pageFormat` (`PageFormat` dans `src/types`) dessine une feuille A4 (`794 × 1123` px CSS @ 96 DPI, coin haut-gauche à l'origine monde) sur la couche `REFERENCE` via `_drawPageGuide()` — feuille blanche + ombre portée + bordure, sous les shapes, suit le pan/zoom. Sérialisé dans `toJSONData`/`loadFromJSONData` (persistant par page). Indépendant de l'export A4 (qui reste inchangé). Dimensions fixes, non multipliées par le `devicePixelRatio`.
 
-**Overlay de sélection :** la sélection (mono ou multi) affiche sa **bounding box** pointillée (+ contours par objet en multi) — padding 8px — et **4 poignées carrées de coin** (redimensionnement, Phase 5). Les anciens handles canvas d'action (move ✛ / duplicate ⧉ / delete ✕) ont été **retirés** au profit de la barre flottante (Phase 3). Déplacement = glisser n'importe où dans la bbox ; redimensionnement = glisser une poignée de coin.
+**Overlay de sélection :** la sélection (mono ou multi) affiche une **boîte de sélection orientée** (OBB) qui suit la rotation — contour (pointillé fin en multi, pointillé en mono) + **4 poignées carrées de coin** tournées (redimensionnement/rotation, Phases 5 & 8) — padding 8px, plus les contours individuels par objet en multi. L'OBB est portée par l'Engine (`_selectionBox = {cx, cy, hw, hh, angle}`) : recalculée en **AABB** (`angle = 0`) **au changement de sélection** (clé d'ids dans `_drawSelectionOverlay`) ou après undo/redo, et **maintenue incrémentalement** pendant les gestes (`translateBox`/`scaleBox`/`rotateBox`). L'orientation **ne survit pas** à une désélection (`clearSelection`/`clearHighlight` la réinitialisent). Les anciens handles canvas d'action (move ✛ / duplicate ⧉ / delete ✕) ont été **retirés** au profit de la barre flottante (Phase 3). Déplacement = glisser n'importe où dans la bbox ; redimensionnement/rotation = glisser une poignée de coin. Module pur dédié : `src/core/selection-box.ts` (`boxFromBounds`, `boxCorners`, `boxCenter`, `oppositeCorner`, `boxAABB`, `hitBoxCorner`, `translateBox`/`scaleBox`/`rotateBox`).
 
 **Sélection multiple (Phase 1) :** l'Engine porte `_selection: Set<string>` (ids de premier niveau). Getters : `selectedShapeId` (= l'unique id si la sélection en contient un seul, sinon `null` — compat sidebar/Propriétés/handles), `selectedIds`. Méthodes : `highlightShape(id)` (unique), `selectMany(ids)`, `toggleSelection(id)`, `clearSelection()`, `isSelected(id)`, `selectInRect(rect, additive)`, `drawMarquee(rect|null)`. Le marquee (outil select, glisser sur le vide) sélectionne tout ce qui *touche* le rectangle via `pickShapesInRect` (`src/core/selection-pick.ts`, réutilise `intersectsRect`). Rendu : bbox pointillée (sélection unique) ; contour par objet + bbox de groupe (multi). Côté store : `selectedIds` + `selectMany`/`toggleInSelection`/`clearSelection`/`syncSelectionFromEngine`.
 
@@ -177,7 +181,9 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **Groupes (Phase 4) :** `src/shapes/Group.ts` — Composite implémentant `Adaptable`, possède `children: Adaptable[]` et propage `draw`/`translate`/`scale` + agrège `getBounds` (union) / `hitTest` / `intersectsRect` / `getSnap*` (concat). Sérialisé `{type:'group', options, children}` ; `ShapeFactory.fromJSON` reconnaît `type:'group'` et reconstruit récursivement ; ids `group-N` via `ShapeFactory.generateGroupId()`. `Engine.groupSelection()` (≥ 2 éléments → un `Group`, z-order = ordre dans `_shapes`, inséré à la place du 1er sélectionné) / `ungroupSelection()` (remplace le groupe par ses enfants à sa position) — annulables via l'historique `{type:'bulk',...}`. `selectionHasGroup()` pilote le bouton dégrouper. Sélection **premier niveau** : cliquer un enfant sélectionne le groupe. Limites Phase 4 : un groupe est rendu sur la couche de son 1er enfant (`Engine.draw` regroupe par `shape.layer`) ; la gomme ignore les groupes (comme les widgets). Duplication : `Engine._stripIds` retire récursivement les ids (groupe + enfants) et `fromJSON` régénère l'id de groupe absent → pas de collision, clone cliquable.
 
-**Redimensionnement (Phase 5) :** poignées de coin sur la bbox de sélection (mono, multi ou groupe). Helper pur `src/core/selection-scale.ts` : `handleCorners(bounds, pad)` (coins étendus du padding), `resolvePivot(bounds, handle, mode, pad)` (pivot = coin opposé en mode `'corner'`, centre en mode `'center'`), `scaleFactorFrom(pivot, startCorner, mouse)` (= dist(pivot,souris)/dist(pivot,coin), clampé). `Engine.hitSelectionHandle(x,y)` (hit-test 14px écran) ; session `beginSelectionScale(handle, pivotMode)` (capture pivot fixe + coin + facteur=1) / `updateSelectionScale(x,y)` (cumul multiplicatif autour du pivot, applique `shape.scale(delta, pivot)`) / `endSelectionScale()` → entrée d'historique `{type:'scale', ids, factor, pivot}` (undo = `scale(1/factor, pivot)`, exact car pivot fixe). Le **pivot est commutable** (coin opposé / centre) via le store `selectionPivotMode` — pas de raccourci clavier (cible tactile) ; piloté par le bouton `transform` de la barre (Phase 7 : tap = cycle pivot, icônes `pivot-corner`/`pivot-center`). Le type scale/rotate (`selectionTransformMode`, rotation reportée) n'a plus de contrôle UI pour l'instant. Geste `NoteCanvas` : poignée prioritaire sur le déplacement (coins au bord de la bbox) ; curseurs `nwse-resize`/`nesw-resize`. `scale(factor, pivot)` est déjà implémenté sur toutes les shapes + `Group` (Phase 0/4).
+**Redimensionnement (Phase 5) :** poignées de coin sur la bbox de sélection (mono, multi ou groupe). Helper pur `src/core/selection-scale.ts` : `handleCorners(bounds, pad)` (coins étendus du padding), `resolvePivot(bounds, handle, mode, pad)` (pivot = coin opposé en mode `'corner'`, centre en mode `'center'`), `scaleFactorFrom(pivot, startCorner, mouse)` (= dist(pivot,souris)/dist(pivot,coin), clampé). `Engine.hitSelectionHandle(x,y)` (hit-test 14px écran, via l'**OBB** `selection-box.ts`) ; session `beginSelectionScale(handle, pivotMode)` (capture pivot fixe + coin + facteur=1, pivots via `boxCenter`/`oppositeCorner`) / `updateSelectionScale(x,y)` (cumul multiplicatif autour du pivot, applique `shape.scale(delta, pivot)`) / `endSelectionScale()` → entrée d'historique `{type:'scale', ids, factor, pivot}` (undo = `scale(1/factor, pivot)`, exact car pivot fixe). Le **pivot est commutable** (coin opposé / centre) via le store `selectionPivotMode` — pas de raccourci clavier (cible tactile) ; piloté par le bouton `transform` de la barre (Phase 7 : tap = cycle pivot, icônes `pivot-corner`/`pivot-center`). Geste `NoteCanvas` : poignée prioritaire sur le déplacement (coins au bord de la bbox) ; curseurs `nwse-resize`/`nesw-resize`. `scale(factor, pivot)` est déjà implémenté sur toutes les shapes + `Group` (Phase 0/4). `handleCorners`/`resolvePivot` (AABB) de `selection-scale.ts` ne sont plus appelés par l'Engine (remplacés par l'OBB) mais restent utilisés par leurs tests ; `scaleFactorFrom` reste utilisé.
+
+**Rotation (Phase / étape 8) :** les mêmes poignées de coin cyclent resize ↔ rotation via le toggle `selectionTransformMode` ('resize' | 'rotate', store). Représentation **hybride** : `rotate(angle, pivot)` tourne la géométrie réelle de la plupart des shapes ; seuls les widgets (`TextShape`/`GraphShape`) portent un champ `angle` sérialisé (`Rectangle` override `rotate`+`scale`). Module pur `src/core/selection-rotate.ts` : `rotatePoint(p, angle, pivot)`, `ROTATE_SNAP_STEP` (15°), `snapRotation(angle, dist, radius)` (accrochage « distance-gated » façon Tinkercad : libre loin du pivot, par paliers de 15° dans un disque `ROTATE_SNAP_PX = 60` px écran), `rotatedRectAABB`. Session `beginSelectionRotate(handle, pivotMode)` / `updateSelectionRotate(x,y)` (applique `shape.rotate(delta, pivot)`) / `endSelectionRotate()` → entrée d'historique `{type:'rotate', ids, angle, pivot}` (undo = `rotate(-angle, pivot)`). Visuel `_drawRotationGuide` : disque + traits tous les 15° + lecture d'angle en **sens trigonométrique** (Y écran inversé). Geste `NoteCanvas` : curseur `grab` en mode rotation. Bouton de bascule mode + pivot dans `SelectionToolbar.vue` (icônes `rotate-right`/`expand`).
 
 **Panneau Navigation (Phase 6) :** `Sidebar/SidebarPanelNavigator.vue` remplace l'ancien `SidebarPanelHistory.vue` (supprimé). Arbre des éléments de premier niveau via le helper pur `src/core/navigator-rows.ts` (`buildNavigatorRows(shapes, expanded)` → lignes `{shape, depth, isGroup, childCount, parentId}`, ordre inverse, enfants insérés sous les groupes dépliés). État de dépliage local (`expanded: Set<id>`). Sélection **bidirectionnelle** : le panneau lit `store.selectedIds` pour l'état actif (canvas→panneau gratuit), et clique → `store.highlightShape`/`toggleInSelection` (Shift = multi). Sélection **premier niveau** : cliquer un enfant sélectionne son groupe parent. UX : chevron après le titre `Groupe (N)`, **double-clic** sur une ligne de groupe = plier/déplier (timer simple/double clic pour ne pas sélectionner), enfants indentés en lecture seule (pas d'œil/poubelle). Section « Navigation » (classe CSS `.sec-history` conservée). `NoteHistory.vue` autonome = legacy non monté. Boutons undo/redo dans la topbar du sidebar (provisoire).
 
@@ -185,7 +191,7 @@ exportPNG() / exportA4()     → export PNG écran ou format A4
 
 **LocalStorage :** sauvegarde automatique à chaque finalisation de shape (via `_commitCurrentShape`), `moveShape`, `duplicateShape`, `destroyById`. Rollback silencieux si erreur.
 
-**Undo/Redo :** historique typé (`HistoryEntry` : `add` | `erase` | `bulk` | `move` | `scale`). `undo()` dépile `_history` et inverse l'entrée (retire la shape pour `'add'` ; restaure `before` pour `'erase'` ; `before`/`selBefore` pour `'bulk'` ; translate inverse + re-sélection pour `'move'` ; `scale(1/factor, pivot)` + re-sélection pour `'scale'`), puis l'empile sur `_redoStack`. `redo()` fait l'inverse. Toute nouvelle action vide `_redoStack`.
+**Undo/Redo :** historique typé (`HistoryEntry` : `add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `recolor`). `undo()` dépile `_history` et inverse l'entrée (retire la shape pour `'add'` ; restaure `before` pour `'erase'` ; `before`/`selBefore` pour `'bulk'` ; translate inverse + re-sélection pour `'move'` ; `scale(1/factor, pivot)` + re-sélection pour `'scale'` ; `rotate(-angle, pivot)` + re-sélection pour `'rotate'` ; couleur d'avant pour `'recolor'`), puis l'empile sur `_redoStack`. `redo()` fait l'inverse. Undo/redo invalident `_selectionBoxKey` → l'OBB est recalculée en AABB. Toute nouvelle action vide `_redoStack`.
 
 ---
 
@@ -229,6 +235,7 @@ id, tool, layer, color, hidden
 draw(ctx)
 translate(dx, dy)
 scale(factor, pivot)            // mise à l'échelle uniforme autour d'un pivot
+rotate(angle, pivot)            // rotation autour d'un pivot (radians)
 hitTest(x, y, tolerance): boolean
 intersectsRect(rect): boolean   // test « qui touche » (intersection, pas inclusion)
 getSnapPoints(): SnapCandidate[]
@@ -238,8 +245,9 @@ getBounds(): Bounds | null
 toJSON(): any
 ```
 
-**`scale` / `intersectsRect` (sélection rectangulaire & redimensionnement) :**
-- `scale(factor, pivot)` — défaut dans `AbstractPointShape` (met `_points` + `width` à l'échelle autour du pivot, puis `_syncFromPoints()`) ; la mise à l'échelle uniforme préserve les directions, donc rayons et angles se recalculent correctement (Circle, Arc). `Stroke` a le sien (points + width). `TextShape` override pour aussi multiplier `fontSize`. `GraphShape` passe par le défaut (sa box dérive de `_points`).
+**`scale` / `rotate` / `intersectsRect` (sélection rectangulaire, redimensionnement & rotation) :**
+- `scale(factor, pivot)` — défaut dans `AbstractPointShape` (met `_points` + `width` à l'échelle autour du pivot, puis `_syncFromPoints()`) ; la mise à l'échelle uniforme préserve les directions, donc rayons et angles se recalculent correctement (Circle, Arc). `Stroke` a le sien (points + width). `Rectangle` override (agit sur `p1`/`p2`/`w` sans `_syncFromPoints`, pour ne pas ré-aplatir après rotation). `TextShape`/`GraphShape` overrident pour agir sur leurs champs canoniques (`fontSize`/`maxWidth`, `width`/`height`) sans corruption après rotation.
+- `rotate(angle, pivot)` — défaut dans `AbstractPointShape` (tourne `_points` via `rotatePoint` + `_syncFromPoints()`, couvre Line/Segment/Polygon/Circle/Arc). `Stroke` a le sien (tourne ses points, préserve `t`/`pressure`). `Rectangle` override (tourne `p1`/`p2`/`_points`, `w` inchangé, sans `_syncFromPoints`). `Group` propage aux enfants avec le même pivot. `TextShape`/`GraphShape` accumulent un champ `angle` **sérialisé** (rendu via `translate`/`rotate`/`translate`, `getBounds`/`getSnapPoints`/`hitTest` tournés).
 - `intersectsRect(rect)` — défaut dans `AbstractShape` (rejet par bounds, puis test des `getSegments()` contre le rectangle ; shapes sans segments mais bounds chevauchantes → `true`). `Circle` (recouvrement disque), `Arc` (polyligne échantillonnée via `rasterize`) et `Line` (droite/demi-droite infinie) overrident. `Stroke` teste tous ses points. Helpers purs dans `src/shapes/rect-intersect.ts` (`pointInRect`, `segmentIntersectsRect`, `circleIntersectsRect`).
 
 ### Contrat point-based unifié
@@ -349,7 +357,7 @@ Ces propriétés sont des **champs propres** (`readonly` sur l'instance), pas de
 - Snap points : tous les sommets (corner) + midpoints des arêtes
 
 **`TextShape`** — widget zone de texte avec rendu LaTeX/MathJax. `minPoints = maxPoints = 2`
-- Cache : `x, y, source, fontSize, fontFamily, maxWidth`
+- Cache : `x, y, source, fontSize, fontFamily, maxWidth`, `angle` (sérialisé, rotation du widget)
 - `source` : texte brut + LaTeX inline (`$...$`) et display (`$$...$$`)
 - `scheduleRender()` : rendu async via `parseContent` → `renderParagraphs` → cache `_renderedLines`
 - `_syncFromPoints()` : `x, y = pts[0]` ; `maxWidth = |pts[1].x - pts[0].x|`
@@ -360,7 +368,7 @@ Ces propriétés sont des **champs propres** (`readonly` sur l'instance), pas de
 - `static redrawCallback` : injecté par l'Engine/NoteCanvas pour déclencher un re-rendu après le rendu async
 
 **`GraphShape`** — widget graphique de fonctions. `minPoints = maxPoints = 2`
-- Cache : `_cfg: GraphConfig` (x, y, width, height, xMin/xMax/yMin/yMax, orthonormal, showGrid, labelMode, functions)
+- Cache : `_cfg: GraphConfig` (x, y, width, height, xMin/xMax/yMin/yMax, orthonormal, showGrid, labelMode, functions), `angle` (sérialisé, rotation du widget)
 - `_syncFromPoints()` : x, y au coin haut-gauche, width/height depuis le 2e point (avec inversion si drag vers haut-gauche)
 - Édition via `GraphEditDialog.vue`
 - Rendu : grille + axes + labels + tracé des fonctions (`mathjs`)
@@ -442,7 +450,7 @@ export const ICONS: Record<string, IconDef> = { ... }
 
 Le `content` est le SVG path brut copié depuis FontAwesome (pas de dépendance npm). **Pour ajouter une icône** : copier le SVG FontAwesome (viewBox + `<path d="..."/>`) et l'ajouter dans ce fichier.
 
-**Clés disponibles :** `arrow-pointer`, `pen-nib`, `highlighter`, `eraser`, `arrows-up-down-left-right`, `draw-polygon`, `arc`, `rotate-left`, `rotate-right`, `chevron-right/left/up/down`, `xmark`, `magnifying-glass-plus/minus`, `expand`, `compress`, `page-portrait`, `page-landscape`, `arrow-left/right`, `play`, `angle-right`, `eye`, `eye-slash`, `trash-can`, `circle`, `circle-3pts`, `square`, `file-arrow-down`, `tool-text`, `tool-graph`, `tool-line`, `tool-segment`, `tool-vector`, `tool-rect-2pts`, `tool-rect-3pts`.
+**Clés disponibles :** `hand-pointer`, `hand`, `tool-text`, `arrow-pointer`, `pen-nib`, `highlighter`, `eraser`, `arrows-up-down-left-right`, `draw-polygon`, `rotate-left`, `rotate-right`, `chevron-right/left/up/down`, `xmark`, `magnifying-glass-plus/minus`, `expand`, `compress`, `page-portrait`, `page-landscape`, `arrow-left/right`, `play`, `angle-right`, `eye`, `eye-slash`, `trash-can`, `clone`, `group`, `ungroup`, `pivot-corner`, `pivot-center`, `z-front`, `z-forward`, `z-backward`, `z-back`, `grip`, `ellipsis`, `palette`, `circle`, `square`, `file-arrow-down`, `tool-line`, `tool-line-ray`, `tool-segment`, `tool-segment-cv`, `tool-vector`, `tool-rect-2pts`, `tool-rect-3pts`, `circle-3pts`, `arc`, `tool-graph`, `bg-grid`, `bg-hex`, `bg-line`.
 
 ### `src/vue/components/PiIcon.vue`
 
@@ -477,7 +485,13 @@ Si l'app hôte a déjà un Pinia actif, on le réutilise. Sinon on en crée un l
 | `tool` | `reactive<ToolConfig>` | Outil actif (tool, color, width, layer, bezier) |
 | `toolMemory` | `reactive<ToolMemory>` | Mémoire couleur/largeur par outil |
 | `shapes` | `ref<Adaptable[]>` | Formes persistées (miroir de `engine._shapes`) |
-| `selectedShapeId` | `ref<string \| null>` | Shape actuellement sélectionnée |
+| `selectedShapeId` | `ref<string \| null>` | Shape unique sélectionnée (= l'id si la sélection en contient un seul) |
+| `selectedIds` | `ref<string[]>` | Sélection multiple (ids de premier niveau) |
+| `selectionBounds` | `ref<Bounds \| null>` | AABB englobante de l'OBB de sélection (positionne la barre flottante) |
+| `selectionInteracting` | `ref<boolean>` | Vrai pendant un glissé (masque la barre flottante) |
+| `selectionHasGroup` | `ref<boolean>` | Vrai si la sélection contient ≥ 1 groupe (active dégrouper) |
+| `selectionTransformMode` | `ref<'resize' \| 'rotate'>` | Type de transformation des poignées de coin |
+| `selectionPivotMode` | `ref<'corner' \| 'center'>` | Pivot du redimensionnement/rotation |
 | `canUndo / canRedo` | `ref<boolean>` | État de la pile undo/redo |
 | `layers` | `ref<LayerName[]>` | Noms des calques |
 | `backgroundState` | `ref<BackgroundState>` | Config du fond courant |
@@ -491,6 +505,7 @@ Si l'app hôte a déjà un Pinia actif, on le réutilise. Sinon on en crée un l
 - `setToolColor(c)` / `setToolWidth(w)` — met à jour et mémorise
 - `undo()` / `redo()` / `clearAll()`
 - `destroyShape(id)` / `toggleShapeVisibility(id)` / `highlightShape(id|null)`
+- **Sélection :** `selectMany(ids)` / `toggleInSelection(id)` / `clearSelection()` / `syncSelectionFromEngine()` / `refreshSelectionBounds()` (lit `engine.getSelectionBoxAABB()`) ; `deleteSelection()` / `duplicateSelection()` / `groupSelection()` / `ungroupSelection()` / `reorderSelection(op)` ; `setSelectionColor(color)` (recolore le lot, annulable) ; `setSelectionTransformMode(mode)` / `toggleSelectionTransformMode()` / `toggleSelectionPivotMode()`
 - `updateShapeProps(id, patch)` — patch d'une shape existante
 - `toggleLayerVisibility(name)`
 - `setBackground(state)` / `setTitle(v)` / `setSnapGrid(state)`
@@ -613,7 +628,7 @@ pointerleave/cancel → onPointerUp
 - `touchstart` ≥ 2 doigts → `engine.cancelDraw()` (laisse passer le pinch-zoom)
 - Curseur réactif : `pointer` sur 1er/dernier point validé pendant un dessin
 - Édition d'un widget existant : double-clic sur la shape ouvre son dialog
-- Select : clic/Shift+clic/marquee + déplacement du lot (glisser dans la bbox) + redimensionnement (poignées de coin, pivot commutable) ; actions via la barre flottante
+- Select : clic/Shift+clic/marquee + déplacement du lot (glisser dans la bbox) + redimensionnement/rotation (poignées de coin de l'OBB, mode + pivot commutables) ; actions via la barre flottante
 
 **Composable :** `useCanvasTransform` — zoom/pan souris + touch (pinch)
 
@@ -719,7 +734,7 @@ Vue lecture seule. Désérialise via `ShapeFactory.fromJSON`, zoom/pan mais pas 
 - **Pas de snap** pendant le tracé pour `pen`, `highlighter`, `text` ; pas de hover-snap pour `eraser`, `move`, `select` en plus
 - **Snaps cross-layer** autorisés si `layer = null`
 - **BACKGROUND** : jamais de transform canvas
-- **Undo/Redo** : historique typé (`add` | `erase`), toute nouvelle action vide le redo
+- **Undo/Redo** : historique typé (`add` | `erase` | `bulk` | `move` | `scale` | `rotate` | `recolor`), toute nouvelle action vide le redo
 - **IDs** : compteur statique `ShapeFactory`, format `shape-N` — ne pas manuellement assigner sauf pour `fromJSON`
 - **Cache Stroke** : invalider via `addPoint` ou `translate`, jamais manuellement
 - **localStorage** clé par page `'pi_note_draft_<pageId>'`, index `'pi_note_index'` — rollback silencieux
