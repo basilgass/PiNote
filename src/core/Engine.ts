@@ -17,8 +17,12 @@ import {SnapManager} from "../snap/SnapManager"
 import {type SnapGeometry, SnapWorkerClient} from "../snap/SnapWorkerClient"
 import {ShapeFactory, ShapeStartConfig} from "@core/ShapeFactory"
 import {pickShapesInRect, unionBounds} from "@core/selection-pick"
-import {handleCorners, resolvePivot, scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
+import {handleCorners, scaleFactorFrom, type PivotMode, type ResizeHandle} from "@core/selection-scale"
 import {snapRotation} from "@core/selection-rotate"
+import {
+  boxFromBounds, boxCorners, boxCenter, oppositeCorner, boxAABB, hitBoxCorner,
+  translateBox, scaleBox, rotateBox, type SelectionBox,
+} from "@core/selection-box"
 import {reorder, type ZOrderOp} from "@core/z-order"
 import {drawGrid, drawHex, drawRuled} from "@core/helper"
 import {SnapRenderer} from "../snap/visual/SnapRenderer"
@@ -152,6 +156,10 @@ export class Engine {
     private _scaleSession: { ids: string[]; pivot: Point; startCorner: Point; factor: number } | null = null
     /** Session de rotation en cours : ids + pivot fixe + angle initial du coin saisi + angle cumulé + dernier curseur (pour le visuel). */
     private _rotateSession: { ids: string[]; pivot: Point; startAngle: number; angle: number; lastX: number; lastY: number } | null = null
+    /** Boîte de sélection orientée courante (OBB). Recalculée en AABB au changement de sélection. */
+    private _selectionBox: SelectionBox | null = null
+    /** Clé de l'ensemble sélectionné pour détecter un vrai changement de sélection. */
+    private _selectionBoxKey: string | null = null
     private _snapGridEnabled = false
     private _snapGridSize = 80
     private _gridPreviewTimer: ReturnType<typeof setTimeout> | null = null
@@ -1228,6 +1236,7 @@ export class Engine {
                 if (!this._shapes.some(s => s.id === id)) this._selection.delete(id)
             }
         }
+        this._selectionBoxKey = null   // force le recalcul AABB de l'OBB après undo (spec §5)
         this._redoStack.push(entry)
         this._markGeometryDirty()
         this.draw()
@@ -1266,6 +1275,7 @@ export class Engine {
         } else {
             this._shapes = entry.after.slice()
         }
+        this._selectionBoxKey = null   // force le recalcul AABB de l'OBB après redo (spec §5)
         this._history.push(entry)
         this._markGeometryDirty()
         this.draw()
@@ -1312,6 +1322,20 @@ export class Engine {
         return unionBounds(this._shapes, this._selection)
     }
 
+    /** Retourne l'OBB courante, en la (re)calculant en AABB depuis la sélection si absente. */
+    private _ensureSelectionBox(): SelectionBox | null {
+        if (this._selectionBox) return this._selectionBox
+        const b = this.getSelectionBounds()
+        this._selectionBox = b ? boxFromBounds(b) : null
+        return this._selectionBox
+    }
+
+    /** AABB englobante de l'OBB courante (pour la barre flottante / visibilité), ou null. */
+    getSelectionBoxAABB(): Bounds | null {
+        const box = this._ensureSelectionBox()
+        return box ? boxAABB(box) : null
+    }
+
     /** Démarre une session de déplacement (snapshot des ids + accumulateur de delta pour l'undo). */
     beginSelectionMove() {
         this._moveSession = {ids: [...this._selection], dx: 0, dy: 0}
@@ -1323,6 +1347,7 @@ export class Engine {
             const shape = this._shapes.find(s => s.id === id)
             if (shape) shape.translate(dx, dy)
         }
+        if (this._selectionBox) this._selectionBox = translateBox(this._selectionBox, dx, dy)
         if (this._moveSession) {
             this._moveSession.dx += dx
             this._moveSession.dy += dy
@@ -1344,25 +1369,20 @@ export class Engine {
 
     /** Coin de poignée sous (x,y) en coords monde, ou null. Tolérance HANDLE_TOLERANCE_PX écran. */
     hitSelectionHandle(x: number, y: number): ResizeHandle | null {
-        const bounds = this.getSelectionBounds()
-        if (!bounds) return null
+        const box = this._ensureSelectionBox()
+        if (!box) return null
         const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
         const tol = Engine.HIT.HANDLE_TOLERANCE_PX / this._viewTransform.scale
-        const corners = handleCorners(bounds, pad)
-        for (const key of ['tl', 'tr', 'bl', 'br'] as ResizeHandle[]) {
-            const c = corners[key]
-            if (Math.hypot(x - c.x, y - c.y) <= tol) return key
-        }
-        return null
+        return hitBoxCorner(box, {x, y}, pad, tol)
     }
 
     /** Démarre une session de redimensionnement : capture le pivot fixe, le coin saisi et le facteur cumulé. */
     beginSelectionScale(handle: ResizeHandle, pivotMode: PivotMode) {
-        const bounds = this.getSelectionBounds()
-        if (!bounds) return
+        const box = this._ensureSelectionBox()
+        if (!box) return
         const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
-        const pivot = resolvePivot(bounds, handle, pivotMode, pad)
-        const startCorner = handleCorners(bounds, pad)[handle]
+        const pivot = pivotMode === 'center' ? boxCenter(box) : oppositeCorner(box, handle, pad)
+        const startCorner = boxCorners(box, pad)[handle]
         this._scaleSession = {ids: [...this._selection], pivot, startCorner, factor: 1}
     }
 
@@ -1377,6 +1397,7 @@ export class Engine {
             const shape = this._shapes.find(sh => sh.id === id)
             if (shape) shape.scale(delta, s.pivot)
         }
+        if (this._selectionBox) this._selectionBox = scaleBox(this._selectionBox, delta, s.pivot)
         s.factor = target
         this._markGeometryDirty()
         this.draw()
@@ -1395,11 +1416,11 @@ export class Engine {
 
     /** Démarre une session de rotation : pivot fixe + angle initial du coin saisi. */
     beginSelectionRotate(handle: ResizeHandle, pivotMode: PivotMode) {
-        const bounds = this.getSelectionBounds()
-        if (!bounds) return
+        const box = this._ensureSelectionBox()
+        if (!box) return
         const pad = Engine.HIT.SELECTION_PAD_PX / this._viewTransform.scale
-        const pivot = resolvePivot(bounds, handle, pivotMode, pad)
-        const corner = handleCorners(bounds, pad)[handle]
+        const pivot = pivotMode === 'center' ? boxCenter(box) : oppositeCorner(box, handle, pad)
+        const corner = boxCorners(box, pad)[handle]
         const startAngle = Math.atan2(corner.y - pivot.y, corner.x - pivot.x)
         this._rotateSession = {ids: [...this._selection], pivot, startAngle, angle: 0, lastX: corner.x, lastY: corner.y}
     }
@@ -1419,6 +1440,7 @@ export class Engine {
             const shape = this._shapes.find(sh => sh.id === id)
             if (shape) shape.rotate(delta, s.pivot)
         }
+        if (this._selectionBox) this._selectionBox = rotateBox(this._selectionBox, delta, s.pivot)
         s.angle = target
         this._markGeometryDirty()
         this.draw()
@@ -1624,7 +1646,20 @@ export class Engine {
 
     private _drawSelectionOverlay() {
         this.overlay.clear()
-        if (this._selection.size === 0) return
+        if (this._selection.size === 0) {
+            this._selectionBox = null
+            this._selectionBoxKey = null
+            return
+        }
+        // Recalcul AABB uniquement si l'ensemble sélectionné a changé ET hors geste actif
+        // (sinon la maintenance incrémentale et l'orientation post-rotation seraient écrasées).
+        const key = [...this._selection].sort().join(',')
+        const inSession = !!(this._scaleSession || this._rotateSession || this._moveSession)
+        if (!inSession && key !== this._selectionBoxKey) {
+            const b = this.getSelectionBounds()
+            this._selectionBox = b ? boxFromBounds(b) : null
+            this._selectionBoxKey = key
+        }
         if (this._selection.size === 1) {
             this._drawSingleSelection([...this._selection][0])
             return
