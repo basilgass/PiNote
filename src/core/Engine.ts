@@ -1292,6 +1292,8 @@ export class Engine {
 
     clearHighlight() {
         this._selection.clear()
+        this._selectionBox = null
+        this._selectionBoxKey = null
         this.overlay.clear()
     }
 
@@ -1310,6 +1312,8 @@ export class Engine {
 
     clearSelection() {
         this._selection.clear()
+        this._selectionBox = null
+        this._selectionBoxKey = null
         this.overlay.clear()
     }
 
@@ -1682,9 +1686,10 @@ export class Engine {
         if (box) {
             const pad = Engine.HIT.SELECTION_PAD_PX / scale
             ctx.strokeStyle = Engine.COLORS.SELECTION
-            ctx.lineWidth = 1.5 / scale
-            ctx.setLineDash([])
+            ctx.lineWidth = 1 / scale
+            ctx.setLineDash([6 / scale, 4 / scale])
             this._strokeBoxPath(ctx, box, pad)
+            ctx.setLineDash([])
             this._drawResizeHandles(ctx, box, scale)
         }
         if (this._rotateSession) this._drawRotationGuide(ctx, scale)
@@ -1768,8 +1773,8 @@ export class Engine {
             ctx.lineWidth = (accent ? 1.6 : 1) / scale
             ctx.stroke()
         }
-        // Lecture d'angle près du curseur
-        let deg = Math.round(s.angle * 180 / Math.PI) % 360
+        // Lecture d'angle près du curseur (sens trigonométrique : Y écran inversé)
+        let deg = Math.round(-s.angle * 180 / Math.PI) % 360
         if (deg > 180) deg -= 360
         if (deg < -180) deg += 360
         ctx.fillStyle = Engine.COLORS.SELECTION
