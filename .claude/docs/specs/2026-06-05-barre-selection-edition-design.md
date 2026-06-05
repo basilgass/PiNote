@@ -1,7 +1,7 @@
 # Design — Barre de sélection : édition des propriétés
 
 Date : 2026-06-05
-Statut : design approuvé, prêt pour writing-plans
+Statut : **LIVRÉE et mergée dans `main`** le 2026-06-05 (7 tâches, 131 tests verts). Plan : `../plans/2026-06-05-barre-selection-edition.md`.
 Contexte : fait suite à la barre flottante (Phase 3/7) et à la sélection multiple / rotation / OBB.
 
 ## Contexte et objectif
