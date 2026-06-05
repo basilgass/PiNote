@@ -1,0 +1,109 @@
+<h2>Couleur ultra-rapide : un ruban fin au-dessus du dock</h2>
+<p class="subtitle">Tes presets toujours visibles, un seul tap pour changer, presque aucun encombrement. Icônes d'outils corrigées (distinctes). Clique la variante que tu préfères.</p>
+
+<style>
+  .stage { width:100%; height:200px; background:#eef0f4; border-radius:8px; position:relative; overflow:hidden; box-sizing:border-box; }
+  .cl { position:absolute; top:12px; left:14px; color:#aab0bf; font-size:11px; }
+  .dockwrap { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:stretch; gap:4px; }
+  .dockwrap.full { left:0; right:0; transform:none; }
+  /* ruban */
+  .ribbon { display:flex; height:12px; border-radius:6px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .ribbon.full { border-radius:0; }
+  .cseg { flex:1; position:relative; }
+  .cseg.active::after { content:''; position:absolute; left:50%; top:-3px; transform:translateX(-50%); width:0;height:0; border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:5px solid #2b3142; }
+  .cseg.active { outline:2px solid #2b3142; outline-offset:-2px; z-index:2; }
+  .cmore { width:18px; background:#5d6b8c; color:#fff; font-size:9px; display:flex;align-items:center;justify-content:center; }
+  /* dock */
+  .dock { height:38px; background:#b9c2d6; border-radius:10px; display:flex; gap:5px; align-items:center; padding:0 9px; box-shadow:0 2px 8px rgba(0,0,0,.1); }
+  .dock.full { border-radius:0; justify-content:center; }
+  .ti { min-width:24px; height:24px; background:#fff; border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:11px; color:#5d6b8c; }
+  .ti.on { background:#5d6b8c; color:#fff; }
+  .ti.hl { background:#fff7d6; }
+  .ti.cmd { background:#cdd5e6; }
+  .ti.menu { background:#9aa6c0; color:#fff; }
+  .sep { width:1px; height:22px; background:#8a93ab; margin:0 2px; }
+  .split { display:flex; height:24px; border-radius:5px; overflow:hidden; }
+  .split .main { min-width:24px; background:#fff; color:#5d6b8c; display:flex;align-items:center;justify-content:center; font-size:12px; }
+  .split .caret { width:13px; background:#e3e8f2; color:#5d6b8c; display:flex;align-items:center;justify-content:center; font-size:9px; border-left:1px solid #cdd5e6; }
+  .gtag { position:absolute; font-size:9px; color:#5d6b8c; background:#dde2ec; padding:1px 5px; border-radius:3px; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="stage">
+        <span class="cl">canvas</span>
+        <span class="gtag" style="bottom:58px; left:50%; transform:translateX(-50%)">ruban = largeur du dock</span>
+        <div class="dockwrap">
+          <div class="ribbon">
+            <div class="cseg" style="background:#111"></div>
+            <div class="cseg active" style="background:#e23"></div>
+            <div class="cseg" style="background:#f60"></div>
+            <div class="cseg" style="background:#fb0"></div>
+            <div class="cseg" style="background:#2a8"></div>
+            <div class="cseg" style="background:#27c"></div>
+            <div class="cseg" style="background:#90c"></div>
+            <div class="cmore">+</div>
+          </div>
+          <div class="dock">
+            <div class="ti">✏</div><div class="ti">◈</div><div class="sep"></div>
+            <div class="ti">⬚</div><div class="ti">✥</div><div class="ti">⌫</div><div class="sep"></div>
+            <div class="ti on">✎</div><div class="ti hl">▤</div>
+            <div class="split"><div class="main">○</div><div class="caret">▾</div></div><div class="sep"></div>
+            <div class="ti cmd">↶</div><div class="ti cmd">↷</div><div class="ti menu">⋮</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Ruban calé sur le dock</h3>
+      <p>Le ruban a exactement la <b>largeur du dock</b>, posé juste au-dessus. Bien intégré, déplaçable avec le dock. ~7-8 couleurs + « + » pour la palette complète/récents.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="stage">
+        <span class="cl">canvas</span>
+        <span class="gtag" style="bottom:58px; left:14px">ruban pleine largeur d'écran</span>
+        <div class="dockwrap full">
+          <div class="ribbon full">
+            <div class="cseg" style="background:#111"></div>
+            <div class="cseg" style="background:#444"></div>
+            <div class="cseg active" style="background:#e23"></div>
+            <div class="cseg" style="background:#f60"></div>
+            <div class="cseg" style="background:#fb0"></div>
+            <div class="cseg" style="background:#7c2"></div>
+            <div class="cseg" style="background:#2a8"></div>
+            <div class="cseg" style="background:#0aa"></div>
+            <div class="cseg" style="background:#27c"></div>
+            <div class="cseg" style="background:#63f"></div>
+            <div class="cseg" style="background:#90c"></div>
+            <div class="cseg" style="background:#fff;border:1px solid #ccc"></div>
+            <div class="cmore">+</div>
+          </div>
+          <div class="dock full">
+            <div class="ti">✏</div><div class="ti">◈</div><div class="sep"></div>
+            <div class="ti">⬚</div><div class="ti">✥</div><div class="ti">⌫</div><div class="sep"></div>
+            <div class="ti on">✎</div><div class="ti hl">▤</div>
+            <div class="split"><div class="main">○</div><div class="caret">▾</div></div><div class="sep"></div>
+            <div class="ti cmd">↶</div><div class="ti cmd">↷</div><div class="ti menu">⋮</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Ruban pleine largeur</h3>
+      <p>Le ruban va <b>de bord à bord</b> (le dock reste centré en dessous). Plus de couleurs visibles d'un coup, cibles plus larges = plus facile à viser au doigt en présentation.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:12px">
+  <p style="font-size:11px;color:#46506a;line-height:1.5">
+  Détails communs : le segment <b>actif</b> est marqué (petit repère). Le <b>« + »</b> ouvre la palette complète + récents + couleur personnalisée. Hauteur du ruban ≈ 10-14px → encombrement quasi nul.<br>
+  Icônes corrigées : ✎ crayon · <span style="background:#fff7d6">▤</span> surligneur · <b>○▾</b> formes (dernière forme + menu) · ⌫ gomme.
+  </p>
+</div>
+
+<p style="font-size:11px;color:#8a91a3;margin-top:4px">Idée optionnelle : le ruban pourrait n'afficher que <b>tes</b> presets configurés, et un appui long sur un segment le remplace. À discuter si l'idée du ruban te plaît.</p>

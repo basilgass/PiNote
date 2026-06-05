@@ -1,0 +1,81 @@
+<h2>Le menu ⋮ : comment organiser Navigation, Calques et Document ?</h2>
+<p class="subtitle">Tout l'ancien contenu de la sidebar passe derrière le ⋮ du dock. Navigation (arbre) = assez fréquent ; Calques = occasionnel ; Document (pages, fond, PDF, export) = rare. Clique la structure préférée.</p>
+
+<style>
+  .scr { width:100%; height:200px; background:#eef0f4; border-radius:6px; position:relative; overflow:hidden; box-sizing:border-box; }
+  .scr .cl { position:absolute; top:14px; left:14px; color:#aab0bf; font-size:11px; }
+  .dock { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); height:22px; background:#b9c2d6; border-radius:7px; display:flex; gap:4px; align-items:center; padding:0 6px; }
+  .ti { width:12px; height:12px; background:#fff; border-radius:3px; opacity:.85; }
+  .sep { width:1px; height:14px; background:#8a93ab; margin:0 2px; }
+  .menu-on { background:#5d6b8c !important; }
+  .drawer { position:absolute; top:0; right:0; bottom:0; width:46%; background:#fff; border-left:1px solid #cdd5e6; padding:10px; box-shadow:-3px 0 10px rgba(0,0,0,.06); }
+  .dsec { font-size:10px; color:#5d6b8c; font-weight:600; margin:6px 0 3px; display:flex; justify-content:space-between; }
+  .drow { height:9px; background:#eef0f4; border-radius:3px; margin:3px 0; }
+  .sheet { position:absolute; left:8%; right:8%; bottom:36px; background:#fff; border:1px solid #cdd5e6; border-radius:8px 8px 6px 6px; padding:9px; box-shadow:0 3px 12px rgba(0,0,0,.1); }
+  .tabs { display:flex; gap:4px; margin-bottom:7px; }
+  .tab { flex:1; font-size:9px; text-align:center; padding:3px 0; border-radius:5px; background:#eef0f4; color:#8a91a3; }
+  .tab.on { background:#5d6b8c; color:#fff; }
+  .list { position:absolute; right:10px; bottom:36px; width:130px; background:#fff; border:1px solid #cdd5e6; border-radius:8px; padding:5px; box-shadow:0 3px 12px rgba(0,0,0,.1); }
+  .li { font-size:10px; color:#46506a; padding:4px 6px; border-radius:4px; }
+  .li:hover { background:#eef0f4; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="cl">canvas</span>
+        <div class="drawer">
+          <div class="dsec">Navigation <span>▾</span></div>
+          <div class="drow"></div><div class="drow"></div><div class="drow"></div>
+          <div class="dsec">Calques <span>▸</span></div>
+          <div class="dsec">Document <span>▸</span></div>
+        </div>
+        <div class="dock"><div class="ti"></div><div class="ti"></div><div class="ti"></div><div class="sep"></div><div class="ti"></div><div class="ti"></div><div class="ti menu-on"></div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Tiroir latéral à sections</h3>
+      <p>⋮ fait glisser un panneau depuis le bord, avec sections repliables (Navigation / Calques / Document). C'est l'actuelle sidebar, mais <b>cachée par défaut</b>. Familier, peu de travail.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="cl">canvas</span>
+        <div class="sheet">
+          <div class="tabs"><div class="tab on">Navigation</div><div class="tab">Calques</div><div class="tab">Document</div></div>
+          <div class="drow"></div><div class="drow"></div><div class="drow"></div><div class="drow"></div>
+        </div>
+        <div class="dock"><div class="ti"></div><div class="ti"></div><div class="ti"></div><div class="sep"></div><div class="ti"></div><div class="ti"></div><div class="ti menu-on"></div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Feuille du bas à onglets</h3>
+      <p>⋮ ouvre une feuille en bas (au-dessus du dock) avec onglets <b>Navigation · Calques · Document</b>. Cohérent avec les autres bottom-sheets, proche du pouce.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="cl">canvas</span>
+        <div class="list">
+          <div class="li">▤ Navigation</div>
+          <div class="li">▦ Calques</div>
+          <div class="li">▢ Document…</div>
+          <div class="li">⬇ Exporter…</div>
+          <div class="li">💾 Enregistrer…</div>
+        </div>
+        <div class="dock"><div class="ti"></div><div class="ti"></div><div class="ti"></div><div class="sep"></div><div class="ti"></div><div class="ti"></div><div class="ti menu-on"></div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C — Menu liste → sous-feuilles</h3>
+      <p>⋮ ouvre une <b>petite liste</b> ; chaque entrée ouvre ensuite sa propre feuille. Menu léger, mais navigation = deux taps pour y arriver.</p>
+    </div>
+  </div>
+</div>
+
+<p style="font-size:11px;color:#8a91a3;margin-top:10px">Question liée : la <b>Navigation</b> (sélectionner/réordonner depuis l'arbre) mérite-t-elle un accès plus rapide qu'un menu ? Dis-moi si tu t'en sers souvent.</p>

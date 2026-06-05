@@ -1,7 +1,7 @@
 # Design — Refonte de l'interface (canvas d'abord)
 
 Date : 2026-06-02
-Statut : design approuvé, prêt pour writing-plans
+Statut : livré et mergé dans main — 5/5 phases (dock, ruban couleur, panneau réglages, tiroir, nettoyage). Reste seulement les points « à régler en live » (visuel épaisseur, repli très petite largeur).
 
 ## Contexte et objectif
 

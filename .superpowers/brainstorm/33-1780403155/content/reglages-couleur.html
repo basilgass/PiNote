@@ -1,0 +1,96 @@
+<h2>Le panneau de réglages de l'outil : quel modèle de couleur ?</h2>
+<p class="subtitle">Re-toucher l'outil actif ouvre ce panneau au-dessus du dock. Couleur, épaisseur, calque. Aujourd'hui il y a <b>deux pastilles couleur</b> (globale + par outil) — on garde, on simplifie ? Clique ta préférence.</p>
+
+<style>
+  .scr { width:100%; height:185px; background:#eef0f4; border-radius:6px; position:relative; overflow:hidden; box-sizing:border-box; }
+  .scr .cl { position:absolute; top:24px; left:50%; transform:translateX(-50%); color:#aab0bf; font-size:11px; }
+  .dock { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); height:24px; background:#b9c2d6; border-radius:7px; display:flex; gap:4px; align-items:center; padding:0 6px; }
+  .ti { width:13px; height:13px; background:#fff; border-radius:3px; opacity:.85; }
+  .ti.on { background:#5d6b8c; opacity:1; outline:2px solid #5d6b8c; outline-offset:1px; }
+  .sep { width:1px; height:15px; background:#8a93ab; margin:0 2px; }
+  .panel { position:absolute; bottom:38px; left:50%; transform:translateX(-50%); width:180px; background:#fff; border:1px solid #cdd5e6; border-radius:7px; padding:8px; box-shadow:0 3px 10px rgba(0,0,0,.08); }
+  .prow { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .prow:last-child { margin-bottom:0; }
+  .plab { font-size:9px; color:#8a91a3; width:40px; }
+  .sw { width:15px; height:15px; border-radius:50%; border:1px solid #d6d9e0; }
+  .chip2 { width:18px; height:18px; border-radius:5px; border:1.5px solid #cdd5e6; display:flex;align-items:center;justify-content:center; }
+  .chip2.act { border-color:#5d6b8c; }
+  .barw { flex:1; height:6px; background:#dde2ec; border-radius:3px; }
+  .lyr { font-size:9px; background:#dde2ec; border-radius:3px; padding:1px 5px; color:#5d6b8c; }
+  .note { font-size:9px; color:#aab0bf; margin-top:2px; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="cl">canvas</span>
+        <div class="panel">
+          <div class="prow"><span class="plab">Couleur</span>
+            <span class="sw" style="background:#111"></span>
+            <span class="sw" style="background:#e23"></span>
+            <span class="sw" style="background:#27c"></span>
+            <span class="sw" style="background:#2a8"></span>
+            <span class="sw" style="background:#fb0"></span>
+            <span class="sw" style="background:linear-gradient(135deg,#f00,#00f);"></span>
+          </div>
+          <div class="prow"><span class="plab">Épaiss.</span><span class="barw"></span></div>
+          <div class="prow"><span class="plab">Calque</span><span class="lyr">Principal ▾</span></div>
+        </div>
+        <div class="dock"><div class="ti"></div><div class="ti on"></div><div class="ti"></div><div class="ti"></div><div class="sep"></div><div class="ti"></div><div class="ti"></div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Une couleur par outil</h3>
+      <p>Chaque outil <b>retient sa propre couleur</b> (crayon noir, surligneur jaune…). Une seule palette dans le panneau. Modèle le plus simple à comprendre. <b>On supprime la notion de 2 slots.</b></p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="cl">canvas</span>
+        <div class="panel">
+          <div class="prow"><span class="plab">Couleur</span>
+            <span class="chip2 act"><span class="sw" style="background:#111;width:11px;height:11px"></span></span>
+            <span class="chip2"><span class="sw" style="background:#e23;width:11px;height:11px"></span></span>
+            <span class="note">globale · outil</span>
+          </div>
+          <div class="prow"><span class="plab"></span>
+            <span class="sw" style="background:#111"></span><span class="sw" style="background:#e23"></span><span class="sw" style="background:#27c"></span><span class="sw" style="background:#2a8"></span><span class="sw" style="background:#fb0"></span>
+          </div>
+          <div class="prow"><span class="plab">Épaiss.</span><span class="barw"></span></div>
+        </div>
+        <div class="dock"><div class="ti"></div><div class="ti on"></div><div class="ti"></div><div class="ti"></div><div class="sep"></div><div class="ti"></div><div class="ti"></div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — On garde les 2 slots</h3>
+      <p>Pastille <b>globale</b> + pastille <b>par outil</b>, comme aujourd'hui, mais regroupées proprement dans le panneau. Garde la puissance, garde la complexité.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="cl">canvas</span>
+        <div class="panel">
+          <div class="prow"><span class="plab">Couleur</span>
+            <span class="sw" style="background:#111"></span><span class="sw" style="background:#e23"></span><span class="sw" style="background:#27c"></span><span class="sw" style="background:#2a8"></span><span class="sw" style="background:#fb0"></span>
+          </div>
+          <div class="prow"><span class="plab">Récent</span>
+            <span class="sw" style="background:#90c"></span><span class="sw" style="background:#0aa"></span><span class="sw" style="background:#f60"></span>
+          </div>
+          <div class="prow"><span class="plab">Épaiss.</span><span class="barw"></span></div>
+        </div>
+        <div class="dock"><div class="ti"></div><div class="ti on"></div><div class="ti"></div><div class="ti"></div><div class="sep"></div><div class="ti"></div><div class="ti"></div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C — Une couleur globale + récents</h3>
+      <p>Une <b>seule couleur courante</b> partagée par tous les outils, plus une ligne de <b>couleurs récentes</b>. Simple, mais le crayon et le surligneur partagent la couleur.</p>
+    </div>
+  </div>
+</div>
+
+<p style="font-size:11px;color:#8a91a3;margin-top:10px">Pour des notes de maths, A (couleur par outil) colle souvent à l'usage : crayon noir + surligneur jaune persistent. Mais dis-moi à quoi sert le slot « global » pour toi aujourd'hui.</p>

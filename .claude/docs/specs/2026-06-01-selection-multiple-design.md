@@ -1,7 +1,7 @@
 # Design — Sélection multiple, groupes, redimensionnement & panneau de navigation
 
 Date : 2026-06-01
-Statut : design approuvé, prêt pour writing-plans
+Statut : livré et mergé dans main — étapes 0-8 livrées en propre ; 9 (couleur commune) et 10 (migration undo/redo) absorbées par la refonte interface (ruban couleur + dock). Reste seulement le hors-scope différé (7b, resize non-uniforme, édition d'un enfant isolé).
 
 ## Contexte et objectif
 
@@ -205,7 +205,7 @@ pour l'étape 0).
 | 5 | ✅ **Redimensionnement** (poignées de coin → `scale` ; toggle de pivot coin opposé/centre ; sélecteur de mode resize/rotation avec rotation grisée ; undo `scale`) | preview : redimensionner le lot, centré et par coin opposé |
 | 6 | ✅ **Panneau Navigation** remplace l'Historique (arbre, sync bidirectionnelle, œil/suppr) ; undo/redo y restent provisoirement | preview : naviguer, sélectionner depuis l'arbre, déplier un groupe |
 | 7 | ✅ **Z-order** (boutons + glisser pointer-based dans le navigateur ; refonte de la barre en menu) ; *entrer/sortir d'un groupe reporté en 7b* | preview : réordonner (boutons + glisser) |
-| 8 | **Rotation des shapes** (`rotate(angle, pivot)` sur toutes les shapes + `Group`, sérialisation de l'angle, snap, refonte des shapes paramétriques ; mode rotation activé dans la barre) | preview : tourner une sélection, recharger (persistance) |
+| 8 | ✅ **Rotation des shapes** (`rotate(angle, pivot)` hybride : géométrie tournée + champ `angle` pour les widgets ; session Engine + undo ; accrochage distance-gated façon Tinkercad ; mode rotation activé dans la barre) — spec dédiée `2026-06-04-rotation-design.md` | preview : tourner une sélection, recharger (persistance) |
 | 9 | **Couleur commune** (action rapide barre + éditeur de propriétés multi/groupe dans le panneau Propriétés) | preview : recolorer le lot |
 | 10 | *(nettoyage)* **Migration undo/redo** vers `NoteTools.vue` | preview : undo/redo depuis la barre d'outils |
 

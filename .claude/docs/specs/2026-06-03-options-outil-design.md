@@ -1,7 +1,7 @@
 # Design — Options de tracé par outil (panneau de réglages)
 
 Date : 2026-06-03
-Statut : design approuvé, prêt pour writing-plans
+Statut : livré et mergé dans main (livrable unique, pas de table d'étapes). Reste seulement le hors-scope (persistance des options, refonte de ShapeProperties).
 
 ## Contexte et objectif
 

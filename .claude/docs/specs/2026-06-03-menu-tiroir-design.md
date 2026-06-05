@@ -1,7 +1,7 @@
 # Design — Tiroir `⋮` repensé en menu (actions directes + sections)
 
 Date : 2026-06-03
-Statut : design approuvé, prêt pour writing-plans
+Statut : livré et mergé dans main (restructuration UI, pas de table d'étapes). Reste seulement le hors-scope (déplacer la fausse page A4, persistance de l'état déplié).
 
 ## Contexte et objectif
 

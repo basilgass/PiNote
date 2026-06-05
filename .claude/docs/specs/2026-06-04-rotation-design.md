@@ -1,7 +1,7 @@
 # Design — Rotation des shapes (étape 8 de la sélection multiple)
 
 Date : 2026-06-04
-Statut : design approuvé, prêt pour writing-plans
+Statut : livré et mergé dans main — 4/4 sous-étapes (8.1 fondations, 8.2 geste+session+undo, 8.3 accrochage distance-gated, 8.4 widgets). Reste seulement le hors-scope (champ d'angle éditable au clavier).
 Spec parente : [`2026-06-01-selection-multiple-design.md`](./2026-06-01-selection-multiple-design.md) (étape 8 du découpage)
 
 ## Contexte et objectif

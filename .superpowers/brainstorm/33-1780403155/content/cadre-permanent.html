@@ -1,0 +1,81 @@
+<h2>Le cadre permanent : où poser le dock et les actions fixes ?</h2>
+<p class="subtitle">Seule chrome toujours visible : le dock d'outils + annuler/rétablir + le bouton menu (⋮). Le reste est canvas. Clique la disposition qui te semble la plus naturelle au tactile.</p>
+
+<style>
+  .scr { background:#eef0f4; border:1px solid #d6d9e0; border-radius:6px; height:170px; position:relative; overflow:hidden; }
+  .scr .canvas-lbl { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:#aab0bf; font-size:11px; }
+  .tooldock { position:absolute; background:#b9c2d6; border-radius:7px; display:flex; gap:4px; align-items:center; justify-content:center; padding:4px; }
+  .tooldock.vert { flex-direction:column; }
+  .ti { width:14px; height:14px; background:#fff; border-radius:3px; opacity:.85; }
+  .ti.on { background:#5d6b8c; opacity:1; }
+  .actions { position:absolute; display:flex; gap:3px; }
+  .actions.vert { flex-direction:column; }
+  .ab { width:18px; height:18px; background:#cdd5e6; border:1px solid #b3bdd4; border-radius:4px; }
+  .ab.menu { background:#9aa6c0; }
+  .settings { position:absolute; background:#dce1ec; border:1px dashed #aab4cc; border-radius:5px; }
+  .cap { position:absolute; bottom:5px; left:8px; right:8px; font-size:10px; color:#8a91a3; line-height:1.3; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="canvas-lbl">canvas</span>
+        <div class="tooldock vert" style="left:8px; top:24px; bottom:24px; width:24px">
+          <div class="ti"></div><div class="ti on"></div><div class="ti"></div><div class="ti"></div><div class="ti"></div>
+        </div>
+        <div class="settings" style="left:38px; top:50px; width:70px; height:40px"></div>
+        <div class="actions" style="top:8px; right:8px">
+          <div class="ab"></div><div class="ab"></div><div class="ab menu"></div>
+        </div>
+        <div class="cap">Dock vertical à gauche · réglages s'ouvrent à sa droite · annuler/rétablir/menu en haut à droite</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Dock à gauche, actions en haut-droite</h3>
+      <p>Outils sous le pouce (bord), actions globales à l'opposé. Sépare nettement « outils » et « commandes ».</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="canvas-lbl">canvas</span>
+        <div class="tooldock" style="bottom:8px; left:50%; transform:translateX(-50%); height:24px; width:120px">
+          <div class="ti"></div><div class="ti on"></div><div class="ti"></div><div class="ti"></div><div class="ti"></div>
+        </div>
+        <div class="settings" style="bottom:38px; left:50%; transform:translateX(-50%); width:90px; height:34px"></div>
+        <div class="actions" style="top:8px; right:8px">
+          <div class="ab"></div><div class="ab"></div><div class="ab menu"></div>
+        </div>
+        <div class="cap">Dock horizontal en bas · réglages au-dessus · annuler/rétablir/menu en haut à droite</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Dock en bas, actions en haut-droite</h3>
+      <p>Barre d'outils classique en bas (pouces des deux mains), commandes en haut. Familier façon app de dessin mobile.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="scr">
+        <span class="canvas-lbl">canvas</span>
+        <div class="tooldock vert" style="left:8px; top:8px; width:24px; height:96px">
+          <div class="ti"></div><div class="ti on"></div><div class="ti"></div><div class="ti"></div>
+        </div>
+        <div class="actions vert" style="left:8px; bottom:8px">
+          <div class="ab"></div><div class="ab"></div><div class="ab menu"></div>
+        </div>
+        <div class="settings" style="left:38px; top:30px; width:70px; height:40px"></div>
+        <div class="cap">Tout sur le bord gauche : dock en haut, annuler/rétablir/menu en bas · canvas libre à droite</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C — Tout regroupé sur un bord</h3>
+      <p>Une seule colonne de commandes à gauche (outils + actions). Canvas maximal et dégagé, une seule zone à mémoriser.</p>
+    </div>
+  </div>
+</div>
+
+<p style="font-size:11px;color:#8a91a3;margin-top:10px">Le côté (gauche/droite) pourra être un réglage gaucher/droitier — concentre-toi sur le <b>motif</b>, pas le côté exact.</p>
