@@ -1862,6 +1862,13 @@
   display: flex;
   gap: 6px;
 }
+/* Icônes d'arrangement à la taille des outils/modes (cible tactile confortable). */
+.pn-sel-arrange-row .btn-icon {
+  font-size: 20px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.pn-sel-arrange-row .btn-icon:hover { background: var(--pn-bg-hover); }
 .pn-sel-sep {
   height: 1px;
   background: var(--pn-border);
