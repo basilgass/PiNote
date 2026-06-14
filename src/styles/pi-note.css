@@ -365,6 +365,38 @@
 }
 .nt-color-dot:hover { border-color: #fff; }
 
+/* WIDTH inline (préréglages + caret) dans la rangée principale */
+.nt-width-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.nt-width-inline .width-selector { flex-direction: row; gap: 4px; }
+.nt-width-inline .slider-row { display: none; }
+.nt-width-caret { width: 22px; }
+.nt-width-caret svg { width: 12px; height: 12px; }
+
+/* Trait d'épaisseur dans le bouton WIDTH compact / désactivé */
+.nt-width-line {
+  display: inline-block;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pn-text-muted);
+}
+
+/* Lignes secondaires (maths / widgets) : centrées sous la rangée principale */
+.nt-row-secondary { justify-content: center; }
+
+/* Popover « outils » (débordement) */
+.nt-overflow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
 /* Bouton formes scindé : face principale + caret ▾ soudés, séparés d'un seul trait */
 .nt-shape-split {
   display: inline-flex;
