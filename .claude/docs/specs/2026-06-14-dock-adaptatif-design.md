@@ -1,7 +1,8 @@
 # Design — Dock adaptatif (responsive largeur × densité)
 
 Date : 2026-06-14
-Statut : validé, prêt à planifier (pas encore implémenté).
+Statut : **LIVRÉE** (branche `feature/dock-adaptatif`). Quelques choix ont évolué pendant
+l'implémentation — voir « Écarts à l'implémentation » en fin de document.
 
 ## Contexte et objectif
 
@@ -183,3 +184,29 @@ replie ; une tablette large reste dépliée. L'axe densité (rangées) est **ind
 - Zoom et réglages d'outil (épaisseur/calque/options) accessibles dans la rangée étendue ;
   la sidebar n'affiche plus de section Zoom.
 - Undo/redo accessibles en permanence dans toutes les densités et tous les états de repli.
+
+## Écarts à l'implémentation (par rapport au design initial)
+
+Décidés en revue de preview avec l'utilisateur, sans changer le principe (largeur auto ×
+densité manuelle) :
+
+- **Densité = poignée glissable, pas un bouton.** Le bouton « barre » est remplacé par une
+  poignée sur le **bord supérieur** du dock (overlay absolu qui ne consomme pas de hauteur ;
+  grip révélé au survol). Glisser vers le haut/bas change la densité ; un tap simple cycle.
+  Nouvelle action store `setDockDensity(d)` (bornée) en plus de `cycleDockDensity`.
+- **Rangée manipulation sous le dock.** Réglages outil + zoom forment la **dernière** rangée
+  (ordre : poignée · ruban couleur · outils · manipulation), au lieu d'être au-dessus.
+- **Badge `+` discret.** Un simple « + » dans le coin haut-droit, sans fond, **à l'intérieur**
+  du bouton (pour ne pas être rogné par l'overflow de la rangée) ; bleu seulement si actif.
+- **4e niveau de repli : ultra-compact.** Sous `forme+`/`stylo+`, quand ça déborde encore, le
+  dock tombe à : `sélection · gomme · stylo+ · outils+ · couleur · ↶ ↷ · menu`. `outils+`
+  ouvre un tiroir unique regroupant **déplacer + les 7 formes (avec modes) + widgets**.
+- **Repli déclenché par `window.resize`/`orientationchange`**, pas par un `ResizeObserver` sur
+  la rangée : le dock se dimensionne à son contenu, donc une fois replié sa largeur ne suit plus
+  l'agrandissement de la fenêtre (l'observateur restait muet). Re-exécution si un resize survient
+  pendant une mesure (pas de mise à jour perdue).
+- **Dock centré, dimensionné au contenu, y compris sur mobile** (l'ancienne mise en pleine
+  largeur laissait un vide à droite en ultra-compact). Le plafond `max-width: calc(100vw - 16px)`
+  continue de déclencher le repli.
+- **`toolSettingsOpen` supprimé** du store (le re-tap ne pilote plus de panneau ; les réglages
+  vivent dans la rangée manipulation).

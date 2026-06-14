@@ -1,5 +1,10 @@
 # Dock adaptatif (responsive largeur × densité) — Plan d'implémentation
 
+> **Statut : LIVRÉ** (branche `feature/dock-adaptatif`). Les 9 tasks ont été exécutées. Des
+> ajustements issus de la revue preview (poignée glissable, badge discret, manipulation sous le
+> dock, niveau ultra-compact, déclencheur `window.resize`) sont consignés dans la spec, section
+> « Écarts à l'implémentation ».
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Rendre le dock utilisable sur mobile et desktop en le repliant automatiquement selon la largeur disponible et en réglant manuellement sa densité (nombre de rangées), avec des boutons multi-mode (badge `+`) et des tiroirs pour les groupes repliés.

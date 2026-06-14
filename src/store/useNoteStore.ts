@@ -7,7 +7,7 @@ import {Group} from '../shapes/Group'
 import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
-import {isShapeTool, toolHasSettings} from '@core/dock-tools'
+import {isShapeTool, isPenTool} from '@core/dock-tools'
 import {pushRecentColor} from '@core/recent-colors'
 import {defaultToolOptions, type ToolOptions} from '@core/tool-options'
 import type {ZOrderOp} from '@core/z-order'
@@ -28,6 +28,7 @@ const INDEX_KEY = 'pi_note_index'
 const CURRENT_KEY = 'pi_note_current'
 const COUNTER_KEY = 'pi_note_page_counter'
 const COLORS_KEY = 'pi_note_colors'
+const DOCK_DENSITY_KEY = 'pi_note_dock_density'
 const RECENT_MAX = 8
 
 /** Charge les préférences couleur globales (hors page). Tolère un stockage absent/corrompu. */
@@ -135,19 +136,37 @@ export const useNoteStore = defineStore('note', () => {
   /** Dernière forme géométrique choisie ; réactivée d'un tap par le bouton formes scindé du dock. */
   const lastShapeTool = ref<ToolType>('line')
 
-  /** Panneau de réglages de l'outil (épaisseur / calque), ouvert par re-tap de l'outil actif. */
-  const toolSettingsOpen = ref(false)
+  /** Dernier stylo choisi ; réactivé d'un tap par le bouton « stylo+ » replié. */
+  const lastPenTool = ref<ToolType>('pen')
+
+  /**
+   * Densité du dock : 0 = compact (1 rangée), 1 = défaut (2 rangées), 2 = étendu (3 rangées).
+   * Persistée ; défaut compact sur petit écran, défaut sinon.
+   */
+  function _loadDensity(): 0 | 1 | 2 {
+    const raw = localStorage.getItem(DOCK_DENSITY_KEY)
+    if (raw === '0' || raw === '1' || raw === '2') return Number(raw) as 0 | 1 | 2
+    return (typeof window !== 'undefined' && window.innerWidth < 600) ? 0 : 1
+  }
+  const dockDensity = ref<0 | 1 | 2>(_loadDensity())
+
+  /** Fixe la densité (bornée 0..2) et persiste. Utilisé par la poignée glissable. */
+  function setDockDensity(d: number) {
+    dockDensity.value = Math.min(2, Math.max(0, Math.round(d))) as 0 | 1 | 2
+    localStorage.setItem(DOCK_DENSITY_KEY, String(dockDensity.value))
+  }
+
+  /** Passe à la densité suivante (compact → défaut → étendu → compact). */
+  function cycleDockDensity() {
+    setDockDensity((dockDensity.value + 1) % 3)
+  }
 
   /** Change l'outil actif et restaure sa mémoire couleur/largeur */
   function selectTool(newTool: ToolType) {
     if (isShapeTool(newTool)) lastShapeTool.value = newTool
-    if (newTool === tool.tool) {
-      // Re-tap de l'outil actif : bascule le panneau de réglages (épaisseur / calque).
-      if (toolHasSettings(newTool)) toolSettingsOpen.value = !toolSettingsOpen.value
-      return
-    }
+    if (isPenTool(newTool)) lastPenTool.value = newTool
+    if (newTool === tool.tool) return   // outil déjà actif : géré côté dock (cycle de mode / tiroir)
 
-    toolSettingsOpen.value = false   // changement d'outil : referme le panneau
     toolMemory[tool.tool].width = tool.width
 
     tool.tool = newTool
@@ -794,7 +813,8 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
-    lastShapeTool, setToolMode, toolSettingsOpen, toolOptionsMemory,
+    lastShapeTool, lastPenTool, setToolMode, toolOptionsMemory,
+    dockDensity, cycleDockDensity, setDockDensity,
     currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,

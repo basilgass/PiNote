@@ -3,14 +3,12 @@ import {ref} from 'vue'
 import SidebarPanelNavigator from './SidebarPanelNavigator.vue'
 import SidebarPanelCanvas from './SidebarPanelCanvas.vue'
 import SidebarPanelLayers from './SidebarPanelLayers.vue'
-import ZoomControls from '../ZoomControls.vue'
 import PiIcon from '../PiIcon.vue'
 import {useNoteStore} from "../../../store/useNoteStore"
 
 const store = useNoteStore()
 
 const openExport    = ref(false)
-const openZoom      = ref(false)
 const openDocument  = ref(false)
 const openLayers    = ref(false)
 const openNavigator = ref(false)
@@ -98,15 +96,6 @@ function exportPNG(format: 'screen' | 'a4-auto' | 'a4-portrait' | 'a4-landscape'
 					</button>
 				</div>
 			</div>
-		</div>
-
-		<!-- Zoom (déplié, ne ferme pas) -->
-		<div class="sec">
-			<button class="sec-header" @click="openZoom = !openZoom">
-				<span class="sec-title">Zoom</span>
-				<span class="chevron" :class="{ open: openZoom }"><PiIcon icon="chevron-right" /></span>
-			</button>
-			<ZoomControls v-show="openZoom" />
 		</div>
 
 		<div class="menu-sep" />

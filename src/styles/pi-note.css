@@ -251,7 +251,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 10px 10px 6px;
   background: var(--pn-bg);
   border-radius: 12px;
   box-shadow: var(--pn-shadow-lg);
@@ -263,6 +263,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 .nt-tools-divider {
   width: 1px;
@@ -314,6 +316,54 @@
 }
 .nt-chip:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
 .nt-chip svg   { width: 14px; height: 14px; }
+
+/* Badge « + » discret : un signe dans le coin haut-droit, sans fond.
+   Positionné à l'intérieur du bouton pour ne pas être rogné par l'overflow de la rangée. */
+.note-tools .tool-button { position: relative; }
+.tb-badge {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--pn-text-muted);
+  pointer-events: none;
+}
+.note-tools .tool-button.active .tb-badge { color: var(--pn-primary); }
+
+/* Bouton groupe replié (stylo+ / forme+) : même gabarit qu'un tool-button */
+.nt-group { position: relative; flex-shrink: 0; }
+
+/* Poignée de redimensionnement : bord supérieur du dock (overlay, ne consomme pas de hauteur) */
+.nt-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.nt-handle-bar {
+  width: 32px;
+  height: 3px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+.note-tools:hover .nt-handle-bar { background: var(--pn-border); }
+.nt-handle:hover .nt-handle-bar { background: var(--pn-text-muted); }
+
+/* Pastille couleur (compact) : rouvre le ruban */
+.nt-color-dot {
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--pn-border);
+}
+.nt-color-dot:hover { border-color: #fff; }
 
 /* Bouton formes scindé : face principale + caret ▾ soudés, séparés d'un seul trait */
 .nt-shape-split {
@@ -483,12 +533,10 @@
   .note-tools .tool-button svg { width: 18px; height: 18px; }
   .nt-tools-divider { height: 32px; }
 
+  /* Reste centré et dimensionné au contenu (le plafond max-width déclenche le repli).
+     On évite la pleine largeur : sinon le dock paraît vide à droite en ultra-compact. */
   .note-tools {
-    left: 8px;
-    right: 8px;
     bottom: 8px;
-    transform: none;
-    max-width: none;
   }
 }
 
