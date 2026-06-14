@@ -1,48 +1,45 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import ToolSelector from '@pi-vue/components/controls/ToolSelector.vue'
-import {useNoteStore} from '../store/useNoteStore'
-import PiIcon from '@pi-vue/components/PiIcon.vue'
-import Popover from '@pi-vue/components/Popover.vue'
+import WidthSelector from '@pi-vue/components/controls/WidthSelector.vue'
+import LayerSelector from '@pi-vue/components/controls/LayerSelector.vue'
+import ToolOptions from '@pi-vue/components/ToolOptions.vue'
 import ColorRibbon from '@pi-vue/components/ColorRibbon.vue'
 import ZoomControls from '@pi-vue/components/ZoomControls.vue'
-import ToolSettingsPanel from '@pi-vue/components/ToolSettingsPanel.vue'
+import PiIcon from '@pi-vue/components/PiIcon.vue'
+import Popover from '@pi-vue/components/Popover.vue'
+import {useNoteStore} from '../store/useNoteStore'
 import {ShapeFactory} from '@core/ShapeFactory'
-import type {ToolType} from '../types'
-import {META_TOOLS, PEN_TOOLS, SHAPE_TOOLS, WIDGET_TOOLS, isPenTool, isShapeTool} from '@core/dock-tools'
+import {hasToolOptions} from '@core/tool-options'
+import type {ToolType, LayerName} from '../types'
+import {SHAPE_TOOLS, WIDGET_TOOLS, dockCollapse} from '@core/dock-tools'
 
 const store = useNoteStore()
 
-// ── Repli responsive (axe largeur) ───────────────────────────────────────────
-// collapseLevel : 0 = tout déplié · 1 = formes repliées · 2 = + stylos repliés · 3 = ultra-compact
-const toolsRow = ref<HTMLElement | null>(null)
-const collapseLevel = ref(0)
-// On écoute le redimensionnement de la FENÊTRE (le dock se dimensionne à son contenu :
-// une fois replié, sa largeur ne suit plus l'agrandissement de la fenêtre, donc un
-// ResizeObserver posé dessus ne se redéclencherait pas à l'élargissement).
+// ── Repli en largeur de la rangée principale (auto) ───────────────────────────
+const mainRow = ref<HTMLElement | null>(null)
+const collapseLevel = ref(0)            // 0..7 (1 = WIDTH compact, puis 1 item débordé par cran)
 let measuring = false
 let pending = false
 
 async function measure() {
-  if (measuring) { pending = true; return }   // un resize arrivé pendant la mesure → on rejoue
+  if (measuring) { pending = true; return }
   measuring = true
   do {
     pending = false
-    collapseLevel.value = 0                    // repart du tout-déplié
+    collapseLevel.value = 0
     await nextTick()
-    const el = toolsRow.value
+    const el = mainRow.value
     if (el) {
-      while (el.scrollWidth > el.clientWidth + 1 && collapseLevel.value < 3) {
-        collapseLevel.value++                  // replie d'un cran tant que ça déborde
+      while (el.scrollWidth > el.clientWidth + 1 && collapseLevel.value < 7) {
+        collapseLevel.value++
         await nextTick()
       }
     }
   } while (pending)
   measuring = false
 }
-
 function onWinResize() { void measure() }
-
 onMounted(() => {
   window.addEventListener('resize', onWinResize)
   window.addEventListener('orientationchange', onWinResize)
@@ -53,57 +50,39 @@ onBeforeUnmount(() => {
   window.removeEventListener('orientationchange', onWinResize)
 })
 
-const collapseShapes = computed(() => collapseLevel.value >= 1)
-const collapsePens = computed(() => collapseLevel.value >= 2)
-// Ultra-compact (très petit mobile) : strict minimum = sélection · stylo · couleur · menu.
-const ultraCompact = computed(() => collapseLevel.value >= 3)
-// Re-mesurer quand la composition de la rangée change (densité, sélection d'outil).
+const collapse = computed(() => dockCollapse(collapseLevel.value))
+const widthCompact = computed(() => collapse.value.widthCompact)
+function over(id: string): boolean { return collapse.value.overflowed.includes(id) }
+const hasOverflow = computed(() => collapse.value.overflowed.length > 0)
 watch(() => [store.dockDensity, store.tool.tool], () => { void measure() })
 
-const metaTools = computed<ToolType[]>(() => ultraCompact.value ? ['select', 'eraser'] : META_TOOLS)
+// ── Jeux d'outils visibles dans la rangée principale ──────────────────────────
+const metaVisible = computed<ToolType[]>(() => {
+  const a: ToolType[] = ['select']
+  if (!over('move')) a.push('move')
+  if (!over('eraser')) a.push('eraser')
+  return a
+})
+const pensVisible = computed<ToolType[]>(() => {
+  const a: ToolType[] = ['pen']
+  if (!over('highlighter')) a.push('highlighter')
+  return a
+})
+const overflowMetaTools = computed<ToolType[]>(() => {
+  const a: ToolType[] = []
+  if (over('move')) a.push('move')
+  if (over('highlighter')) a.push('highlighter')
+  if (over('eraser')) a.push('eraser')
+  return a
+})
 
-// ── Densité (axe hauteur) ────────────────────────────────────────────────────
-const showRibbon = computed(() => store.dockDensity >= 1)
-const showManip = computed(() => store.dockDensity === 2)
-
-// ── Poignée glissable (règle la densité) ─────────────────────────────────────
-// Glisser vers le haut = plus de rangées ; vers le bas = moins. Tap = cycle.
-let dragging = false
-let dragMoved = false
-let dragStartY = 0
-let dragStartDensity = 0
-const DENSITY_STEP_PX = 28
-
-function onHandleDown(e: PointerEvent) {
-  dragging = true
-  dragMoved = false
-  dragStartY = e.clientY
-  dragStartDensity = store.dockDensity
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-}
-function onHandleMove(e: PointerEvent) {
-  if (!dragging) return
-  const up = dragStartY - e.clientY            // vers le haut = positif
-  if (Math.abs(up) > 4) dragMoved = true
-  store.setDockDensity(dragStartDensity + up / DENSITY_STEP_PX)
-}
-function onHandleUp(e: PointerEvent) {
-  if (!dragging) return
-  dragging = false
-  if (!dragMoved) store.cycleDockDensity()     // tap simple = cycle
-  ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
-}
-
-// ── Boutons groupe repliés (face = dernier outil, badge +) ───────────────────
-const penActive = computed(() => isPenTool(store.tool.tool))
-const shapeActive = computed(() => isShapeTool(store.tool.tool))
-
+// ── Slot « dernier outil utilisé » (hors rangée principale) ───────────────────
 const FACE_ICON: Record<string, string> = {
   pen: 'pen-nib', highlighter: 'highlighter',
   line: 'tool-line', segment: 'tool-segment', vector: 'tool-vector',
   circle: 'circle', rectangle: 'square', polygon: 'draw-polygon', arc: 'arc',
+  text: 'tool-text', graph: 'tool-graph',
 }
-/** Icône de face d'un bouton groupe : variante du mode courant si multi-mode. */
 function faceIcon(tool: ToolType): string {
   const modes = ShapeFactory.getModes(tool)
   if (modes.length > 1) {
@@ -112,69 +91,68 @@ function faceIcon(tool: ToolType): string {
   }
   return FACE_ICON[tool] ?? tool
 }
-
-// Tap groupe : inactif → sélectionne le dernier outil du groupe ; actif → ouvre le tiroir.
-function onPenGroupTap() {
-  if (penActive.value) penDrawerOpen.value = true
-  else store.selectTool(store.lastPenTool)
-}
-function onShapeGroupTap() {
-  if (shapeActive.value) shapeDrawerOpen.value = true
-  else store.selectTool(store.lastShapeTool)
+function onToolTap(tool: ToolType) {
+  if (store.tool.tool === tool) { store.toolConfigOpen = true; return }
+  store.selectTool(tool)
 }
 
-// ── Tiroirs ──────────────────────────────────────────────────────────────────
-const shapeDrawerOpen = ref(false)
-const penDrawerOpen = ref(false)
-const widgetDrawerOpen = ref(false)
-const outilsDrawerOpen = ref(false)
-const colorDrawerOpen = ref(false)
-// Toute sélection d'outil ferme les tiroirs d'outils.
-watch(() => store.toolSelectCount, () => {
-  shapeDrawerOpen.value = false
-  penDrawerOpen.value = false
-  widgetDrawerOpen.value = false
-  outilsDrawerOpen.value = false
-})
+// ── Bouton WIDTH ──────────────────────────────────────────────────────────────
+const widthDisabled = computed(() => store.tool.tool === 'select' || store.tool.tool === 'move')
+const widthPopoverOpen = ref(false)
+const zoomPopoverOpen = ref(false)
+function onWidth(v: number | undefined) { if (v !== undefined) store.setToolWidth(v) }
 
-// Liste verticale du tiroir de formes (reprise de l'existant) : une forme/ligne + modes inline.
-const SHAPE_LABEL: Record<string, string> = {
-  line: 'Droite', segment: 'Segment', vector: 'Vecteur', circle: 'Cercle',
-  rectangle: 'Rectangle', polygon: 'Polygone', arc: 'Arc',
-}
+// ── Tiroir de configuration (re-tap) ──────────────────────────────────────────
+const activeModes = computed(() => ShapeFactory.getModes(store.tool.tool))
 const MODE_LABEL: Record<string, string> = {
   line: 'Droite', ray: 'Demi-droite',
   '2pts': '2 points', '3pts': '3 points',
   'center-vertex': 'Centre · sommet', 'center-radius': 'Centre · rayon',
 }
-const shapeRows = SHAPE_TOOLS.map(tool => ({
-  tool,
-  label: SHAPE_LABEL[tool] ?? tool,
-  modes: ShapeFactory.getModes(tool),
-}))
-function leadIcon(tool: ToolType): string { return faceIcon(tool) }
-function isActiveMode(tool: ToolType, modeId: string): boolean {
-  if (store.tool.tool !== tool) return false
-  const modes = ShapeFactory.getModes(tool)
-  const cur = store.tool.toolModes[tool] ?? modes[0]?.id
+function isActiveMode(modeId: string): boolean {
+  const m = activeModes.value
+  const cur = store.tool.toolModes[store.tool.tool] ?? m[0]?.id
   return cur === modeId
 }
-function pickShape(tool: ToolType) {
-  if (store.tool.tool === tool) { shapeDrawerOpen.value = false; return }
-  store.selectTool(tool)
-}
-function pickMode(tool: ToolType, modeId: string) { store.setToolMode(tool, modeId) }
+function onLayer(v: LayerName | null | undefined) { store.tool.layer = v ?? null }
 
-const WIDGET_LABEL: Record<string, string> = { text: 'Texte', graph: 'Graphique' }
-const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-graph' }
+// ── Lignes secondaires (paliers) + popover débordement ────────────────────────
+const showMath = computed(() => store.dockDensity >= 1)
+const showWidgets = computed(() => store.dockDensity >= 2)
+const overflowOpen = ref(false)
+watch(() => store.toolSelectCount, () => { overflowOpen.value = false })
+
+// ── Poignée (densité par paliers) ─────────────────────────────────────────────
+let dragging = false
+let dragMoved = false
+let dragStartY = 0
+let dragStartDensity = 0
+const DENSITY_STEP_PX = 28
+function onHandleDown(e: PointerEvent) {
+  dragging = true; dragMoved = false
+  dragStartY = e.clientY; dragStartDensity = store.dockDensity
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onHandleMove(e: PointerEvent) {
+  if (!dragging) return
+  const up = dragStartY - e.clientY
+  if (Math.abs(up) > 4) dragMoved = true
+  store.setDockDensity(dragStartDensity + up / DENSITY_STEP_PX)
+}
+function onHandleUp(e: PointerEvent) {
+  if (!dragging) return
+  dragging = false
+  if (!dragMoved) store.cycleDockDensity()
+  ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+}
 </script>
 
 <template>
 	<div class="note-tools">
-		<!-- Poignée : glisser haut/bas pour la densité (tap = cycle) -->
+		<!-- Poignée : densité par paliers -->
 		<div
 			class="nt-handle"
-			title="Glisser pour régler la hauteur de la barre"
+			title="Glisser pour afficher plus d'outils"
 			@pointerdown="onHandleDown"
 			@pointermove="onHandleMove"
 			@pointerup="onHandleUp"
@@ -183,91 +161,78 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 			<span class="nt-handle-bar" />
 		</div>
 
-		<!-- Rangée couleur (densité ≥ défaut) -->
-		<ColorRibbon v-if="showRibbon" />
+		<!-- Bandeau couleur (toujours visible) -->
+		<ColorRibbon />
 
-		<!-- Rangée outils (toujours présente, non-wrappante, mesurée) -->
+		<!-- Rangée principale (mesurée, non-wrappante) -->
 		<div
-			ref="toolsRow"
+			ref="mainRow"
 			class="nt-row"
 		>
-			<!-- Méta -->
-			<ToolSelector :tools="metaTools" />
+			<ToolSelector :tools="metaVisible" />
 
-			<div
-				v-if="!ultraCompact"
-				class="nt-tools-divider"
-			/>
+			<div class="nt-tools-divider" />
 
-			<!-- Stylos : à plat ou repliés en stylo+ -->
-			<ToolSelector
-				v-if="!collapsePens"
-				:tools="PEN_TOOLS"
-			/>
+			<ToolSelector :tools="pensVisible" />
+
+			<div class="nt-tools-divider" />
+
+			<!-- Formes rapides : segment (fixe) + dernier outil (dynamique) -->
+			<ToolSelector :tools="['segment']" />
 			<button
-				v-else
-				class="tool-button nt-group"
-				:class="{ active: penActive }"
-				title="Stylos"
-				@click="onPenGroupTap"
+				v-if="!over('lastUsed')"
+				class="tool-button"
+				:class="{ active: store.tool.tool === store.lastSecondaryTool }"
+				title="Dernier outil"
+				@click="onToolTap(store.lastSecondaryTool)"
 			>
-				<span class="icon-wrapper"><PiIcon :icon="faceIcon(store.lastPenTool)" /></span>
-				<span class="tb-badge">+</span>
+				<span class="icon-wrapper"><PiIcon :icon="faceIcon(store.lastSecondaryTool)" /></span>
 			</button>
 
-			<!-- Formes : à plat, repliées en forme+, ou masquées (ultra-compact) -->
-			<ToolSelector
-				v-if="!collapseShapes"
-				:tools="SHAPE_TOOLS"
-			/>
-			<button
-				v-else-if="!ultraCompact"
-				class="tool-button nt-group"
-				:class="{ active: shapeActive }"
-				title="Formes"
-				@click="onShapeGroupTap"
-			>
-				<span class="icon-wrapper"><PiIcon :icon="faceIcon(store.lastShapeTool)" /></span>
-				<span class="tb-badge">+</span>
-			</button>
+			<div class="nt-tools-divider" />
 
-			<!-- Widgets : un bouton → tiroir (masqué en ultra-compact) -->
+			<!-- WIDTH : inline (large), bouton (étroit), ou désactivé (select/move) -->
 			<button
-				v-if="!ultraCompact"
+				v-if="widthDisabled"
 				class="nt-chip"
-				title="Widgets"
-				@click="widgetDrawerOpen = true"
+				disabled
+				title="Épaisseur"
 			>
-				<PiIcon icon="tool-graph" />
+				<span class="nt-width-line" />
 			</button>
-
-			<!-- Ultra-compact : un seul bouton « outils » → tiroir (déplacer + formes + widgets) -->
 			<button
-				v-if="ultraCompact"
-				class="tool-button nt-group"
-				:class="{ active: shapeActive }"
-				title="Outils"
-				@click="outilsDrawerOpen = true"
+				v-else-if="widthCompact"
+				class="nt-chip"
+				title="Épaisseur"
+				@click="widthPopoverOpen = true"
 			>
-				<span class="icon-wrapper"><PiIcon :icon="faceIcon(store.lastShapeTool)" /></span>
-				<span class="tb-badge">+</span>
+				<span
+					class="nt-width-line"
+					:style="{ height: Math.max(2, store.tool.width / 2) + 'px', background: store.tool.color }"
+				/>
 			</button>
-
 			<div
-				v-if="!ultraCompact"
-				class="nt-tools-divider"
-			/>
+				v-else
+				class="nt-width-inline"
+			>
+				<WidthSelector
+					:model-value="store.tool.width"
+					:tool="store.tool.tool"
+					:color="store.tool.color"
+					@update:model-value="onWidth"
+				/>
+				<button
+					class="nt-chip nt-width-caret"
+					title="Épaisseur libre"
+					@click="widthPopoverOpen = true"
+				>
+					<PiIcon icon="chevron-down" />
+				</button>
+			</div>
 
-			<!-- Couleur (compact uniquement) : pastille → rouvre le ruban -->
-			<button
-				v-if="store.dockDensity === 0"
-				class="nt-chip nt-color-dot"
-				:style="{ background: store.currentColor }"
-				title="Couleur"
-				@click="colorDrawerOpen = true"
-			/>
+			<div class="nt-tools-divider" />
 
-			<!-- Annuler / Rétablir (toujours accessibles) -->
+			<!-- Annuler / Rétablir -->
 			<button
 				class="nt-chip"
 				:disabled="!store.canUndo"
@@ -277,6 +242,7 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="rotate-left" />
 			</button>
 			<button
+				v-if="!over('redo')"
 				class="nt-chip"
 				:disabled="!store.canRedo"
 				title="Rétablir"
@@ -285,12 +251,29 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="rotate-right" />
 			</button>
 
-			<div
-				v-if="!ultraCompact"
-				class="nt-tools-divider"
-			/>
+			<!-- Zoom -->
+			<button
+				v-if="!over('zoom')"
+				class="nt-chip"
+				title="Zoom"
+				@click="zoomPopoverOpen = true"
+			>
+				<PiIcon icon="magnifying-glass-plus" />
+			</button>
 
-			<!-- Menu -->
+			<!-- Débordement « outils » -->
+			<button
+				v-if="hasOverflow"
+				class="nt-chip"
+				title="Plus d'outils"
+				@click="overflowOpen = true"
+			>
+				<PiIcon icon="grip" />
+			</button>
+
+			<div class="nt-tools-divider" />
+
+			<!-- Menu appli -->
 			<button
 				class="nt-chip"
 				title="Menu"
@@ -300,139 +283,109 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 			</button>
 		</div>
 
-		<!-- Rangée manipulation (densité étendue) : réglages outil + zoom, sous le dock -->
-		<template v-if="showManip">
-			<ToolSettingsPanel />
-			<ZoomControls />
-		</template>
+		<!-- Ligne maths (palier ≥ 1) -->
+		<div
+			v-if="showMath"
+			class="nt-row nt-row-secondary"
+		>
+			<ToolSelector :tools="SHAPE_TOOLS" />
+		</div>
+
+		<!-- Ligne widgets (palier 2) -->
+		<div
+			v-if="showWidgets"
+			class="nt-row nt-row-secondary"
+		>
+			<ToolSelector :tools="WIDGET_TOOLS" />
+		</div>
 	</div>
 
-	<!-- Tiroir formes (liste verticale + modes inline) -->
+	<!-- Popover WIDTH (valeur libre) -->
 	<Popover
-		v-model="shapeDrawerOpen"
-		title="Forme"
+		v-model="widthPopoverOpen"
+		title="Épaisseur"
 	>
-		<div class="nt-shape-list">
-			<div
-				v-for="row in shapeRows"
-				:key="row.tool"
-				class="nt-shape-row"
-			>
-				<button
-					class="nt-shape-pick"
-					:class="{ active: store.tool.tool === row.tool }"
-					@click="pickShape(row.tool)"
-				>
-					<PiIcon :icon="leadIcon(row.tool)" />
-					<span>{{ row.label }}</span>
-				</button>
-				<div
-					v-if="row.modes.length > 1"
-					class="nt-shape-modes"
-				>
-					<button
-						v-for="m in row.modes"
-						:key="m.id"
-						class="nt-shape-mode"
-						:class="{ active: isActiveMode(row.tool, m.id) }"
-						:title="MODE_LABEL[m.id] ?? m.id"
-						@click="pickMode(row.tool, m.id)"
-					>
-						<PiIcon :icon="m.icon" />
-					</button>
-				</div>
-			</div>
-		</div>
+		<WidthSelector
+			:model-value="store.tool.width"
+			:tool="store.tool.tool"
+			:color="store.tool.color"
+			:show-slider="true"
+			@update:model-value="onWidth"
+		/>
 	</Popover>
 
-	<!-- Tiroir stylos -->
+	<!-- Popover Zoom -->
 	<Popover
-		v-model="penDrawerOpen"
-		title="Stylo"
+		v-model="zoomPopoverOpen"
+		title="Zoom"
 	>
-		<ToolSelector :tools="PEN_TOOLS" />
+		<ZoomControls />
 	</Popover>
 
-	<!-- Tiroir widgets -->
+	<!-- Popover « outils » (débordement) -->
 	<Popover
-		v-model="widgetDrawerOpen"
-		title="Widgets"
-	>
-		<div class="nt-shape-list">
-			<button
-				v-for="w in WIDGET_TOOLS"
-				:key="w"
-				class="nt-shape-pick"
-				:class="{ active: store.tool.tool === w }"
-				@click="store.selectTool(w)"
-			>
-				<PiIcon :icon="WIDGET_ICON[w] ?? w" />
-				<span>{{ WIDGET_LABEL[w] ?? w }}</span>
-			</button>
-		</div>
-	</Popover>
-
-	<!-- Tiroir « Outils » (ultra-compact) : déplacer + formes + widgets -->
-	<Popover
-		v-model="outilsDrawerOpen"
+		v-model="overflowOpen"
 		title="Outils"
 	>
-		<div class="nt-shape-list">
+		<div class="nt-overflow">
+			<ToolSelector
+				v-if="overflowMetaTools.length"
+				:tools="overflowMetaTools"
+			/>
 			<button
-				class="nt-shape-pick"
-				:class="{ active: store.tool.tool === 'move' }"
-				@click="store.selectTool('move')"
+				v-if="over('lastUsed')"
+				class="tool-button"
+				:class="{ active: store.tool.tool === store.lastSecondaryTool }"
+				title="Dernier outil"
+				@click="onToolTap(store.lastSecondaryTool)"
 			>
-				<PiIcon icon="arrows-up-down-left-right" />
-				<span>Déplacer</span>
+				<span class="icon-wrapper"><PiIcon :icon="faceIcon(store.lastSecondaryTool)" /></span>
 			</button>
-			<div
-				v-for="row in shapeRows"
-				:key="row.tool"
-				class="nt-shape-row"
+			<button
+				v-if="over('redo')"
+				class="nt-chip"
+				:disabled="!store.canRedo"
+				title="Rétablir"
+				@click="store.redo()"
 			>
-				<button
-					class="nt-shape-pick"
-					:class="{ active: store.tool.tool === row.tool }"
-					@click="pickShape(row.tool)"
-				>
-					<PiIcon :icon="leadIcon(row.tool)" />
-					<span>{{ row.label }}</span>
-				</button>
-				<div
-					v-if="row.modes.length > 1"
-					class="nt-shape-modes"
-				>
+				<PiIcon icon="rotate-right" />
+			</button>
+			<ZoomControls v-if="over('zoom')" />
+		</div>
+	</Popover>
+
+	<!-- Tiroir de configuration de l'outil actif (re-tap) -->
+	<Popover
+		v-model="store.toolConfigOpen"
+		title="Réglages de l'outil"
+	>
+		<div class="tool-settings">
+			<div
+				v-if="activeModes.length > 1"
+				class="ts-section"
+			>
+				<span class="ts-label">Variante</span>
+				<div class="nt-shape-modes">
 					<button
-						v-for="m in row.modes"
+						v-for="m in activeModes"
 						:key="m.id"
 						class="nt-shape-mode"
-						:class="{ active: isActiveMode(row.tool, m.id) }"
+						:class="{ active: isActiveMode(m.id) }"
 						:title="MODE_LABEL[m.id] ?? m.id"
-						@click="pickMode(row.tool, m.id)"
+						@click="store.setToolMode(store.tool.tool, m.id)"
 					>
 						<PiIcon :icon="m.icon" />
 					</button>
 				</div>
 			</div>
-			<button
-				v-for="w in WIDGET_TOOLS"
-				:key="w"
-				class="nt-shape-pick"
-				:class="{ active: store.tool.tool === w }"
-				@click="store.selectTool(w)"
-			>
-				<PiIcon :icon="WIDGET_ICON[w] ?? w" />
-				<span>{{ WIDGET_LABEL[w] ?? w }}</span>
-			</button>
+			<ToolOptions v-if="hasToolOptions(store.tool.tool)" />
+			<div class="ts-section">
+				<span class="ts-label">Calque</span>
+				<LayerSelector
+					:model-value="store.tool.layer"
+					@update:model-value="onLayer"
+				/>
+			</div>
 		</div>
-	</Popover>
-
-	<!-- Tiroir couleur compact : réutilise le ruban -->
-	<Popover
-		v-model="colorDrawerOpen"
-		title="Couleur"
-	>
-		<ColorRibbon />
 	</Popover>
 </template>
