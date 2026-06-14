@@ -352,14 +352,8 @@
 .nt-width-caret { width: 22px; }
 .nt-width-caret svg { width: 12px; height: 12px; }
 
-/* Trait d'épaisseur dans le bouton WIDTH compact / désactivé */
-.nt-width-line {
-  display: inline-block;
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--pn-text-muted);
-}
+/* WIDTH désactivé (select/move) : jauge grisée, non cliquable */
+.nt-width-disabled { opacity: 0.4; pointer-events: none; }
 
 /* Lignes secondaires (maths / widgets) : centrées sous la rangée principale */
 .nt-row-secondary { justify-content: center; }

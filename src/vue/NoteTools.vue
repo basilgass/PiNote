@@ -191,29 +191,10 @@ function onHandleUp(e: PointerEvent) {
 
 			<div class="nt-tools-divider" />
 
-			<!-- WIDTH : inline (large), bouton (étroit), ou désactivé (select/move) -->
-			<button
-				v-if="widthDisabled"
-				class="nt-chip"
-				disabled
-				title="Épaisseur"
-			>
-				<span class="nt-width-line" />
-			</button>
-			<button
-				v-else-if="widthCompact"
-				class="nt-chip"
-				title="Épaisseur"
-				@click="widthPopoverOpen = true"
-			>
-				<span
-					class="nt-width-line"
-					:style="{ height: Math.min(12, Math.max(2, store.tool.width / 2)) + 'px', background: store.tool.color }"
-				/>
-			</button>
+			<!-- WIDTH : jauge toujours visible ; caret (slider) si large ; grisée pour select/move -->
 			<div
-				v-else
 				class="nt-width-inline"
+				:class="{ 'nt-width-disabled': widthDisabled }"
 			>
 				<WidthSelector
 					:model-value="store.tool.width"
@@ -222,6 +203,7 @@ function onHandleUp(e: PointerEvent) {
 					@update:model-value="onWidth"
 				/>
 				<button
+					v-if="!widthCompact && !widthDisabled"
 					class="nt-chip nt-width-caret"
 					title="Épaisseur libre"
 					@click="widthPopoverOpen = true"
