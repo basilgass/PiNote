@@ -2,6 +2,7 @@ import {describe, it, expect} from 'vitest'
 import {
   SHAPE_TOOLS, isShapeTool, toolHasSettings,
   META_TOOLS, PEN_TOOLS, WIDGET_TOOLS, isPenTool, nextModeId,
+  isMainRowTool, OVERFLOW_ORDER, dockCollapse,
 } from '../../src/core/dock-tools'
 
 describe('dock-tools', () => {
@@ -66,5 +67,40 @@ describe('nextModeId', () => {
   })
   it('liste vide → renvoie le courant', () => {
     expect(nextModeId([], 'x')).toBe('x')
+  })
+})
+
+describe('isMainRowTool', () => {
+  it('vrai pour méta, stylos et segment', () => {
+    expect(isMainRowTool('select')).toBe(true)
+    expect(isMainRowTool('move')).toBe(true)
+    expect(isMainRowTool('eraser')).toBe(true)
+    expect(isMainRowTool('pen')).toBe(true)
+    expect(isMainRowTool('highlighter')).toBe(true)
+    expect(isMainRowTool('segment')).toBe(true)
+  })
+  it('faux pour les autres formes et widgets', () => {
+    expect(isMainRowTool('circle')).toBe(false)
+    expect(isMainRowTool('line')).toBe(false)
+    expect(isMainRowTool('text')).toBe(false)
+  })
+})
+
+describe('dockCollapse', () => {
+  it('niveau 0 : tout inline, rien de débordé', () => {
+    expect(dockCollapse(0)).toEqual({widthCompact: false, overflowed: []})
+  })
+  it('niveau 1 : WIDTH se réduit, rien de débordé', () => {
+    expect(dockCollapse(1)).toEqual({widthCompact: true, overflowed: []})
+  })
+  it('niveau 2 : WIDTH réduit + 1er item débordé (lastUsed)', () => {
+    expect(dockCollapse(2)).toEqual({widthCompact: true, overflowed: ['lastUsed']})
+  })
+  it('ordre de chute respecté', () => {
+    expect(OVERFLOW_ORDER).toEqual(['lastUsed', 'zoom', 'redo', 'move', 'highlighter', 'eraser'])
+    expect(dockCollapse(4).overflowed).toEqual(['lastUsed', 'zoom', 'redo'])
+  })
+  it('niveau max : tout l\'ordre est débordé', () => {
+    expect(dockCollapse(99).overflowed).toEqual(OVERFLOW_ORDER)
   })
 })
