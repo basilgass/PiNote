@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {ToolType} from "../../types"
+import {widthPresets, maxToolWidth} from "@core/tool-widths"
 
 const selectedWidth = defineModel<number>()
 
@@ -12,24 +13,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const widths = computed<number[]>(() => {
-  switch (props.tool) {
-    case 'highlighter':
-      return [16, 24, 32]
-    case 'eraser':
-      return [20, 50, 100]
-    case 'text':
-      return [16, 24, 32]
-    default:
-      return [2, 4, 6]
-  }
-})
-
-const maxWidth = computed(() => {
-  if (props.tool === 'eraser') return 120
-  if (props.tool === 'text')   return 72
-  return 30
-})
+const widths = computed<number[]>(() => widthPresets(props.tool))
+const maxWidth = computed(() => maxToolWidth(props.tool))
 
 /**
  * Niveau allumé de la jauge (0..3) : nombre de préréglages ≤ valeur courante.

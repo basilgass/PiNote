@@ -8,6 +8,7 @@ import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
 import {isMainRowTool} from '@core/dock-tools'
+import {defaultToolWidth} from '@core/tool-widths'
 import {pushRecentColor} from '@core/recent-colors'
 import {defaultToolOptions, type ToolOptions} from '@core/tool-options'
 import type {ZOrderOp} from '@core/z-order'
@@ -89,27 +90,27 @@ export const useNoteStore = defineStore('note', () => {
   const tool = reactive<ToolConfig>({
     layer: 'MAIN',
     tool: _cfg.defaults.tool,
-    width: _cfg.defaults.width,
+    width: defaultToolWidth(_cfg.defaults.tool),
     color: _defaultToolColor,
     toolModes: {},
   })
 
-  /** Mémoire couleur/largeur par outil, pour restaurer la config au changement d'outil */
+  /** Mémoire couleur/largeur par outil. Épaisseur initiale = préréglage « normal » (cellule du milieu). */
   const toolMemory = reactive<ToolMemory>({
-    pen:         { width: _cfg.defaults.width },
-    highlighter: { width: 12 },
-    eraser:      { width: 2 },
+    pen:         { width: defaultToolWidth('pen') },
+    highlighter: { width: defaultToolWidth('highlighter') },
+    eraser:      { width: defaultToolWidth('eraser') },
     move:        { width: 0 },
     select:      { width: 0 },
-    line:        { width: 2 },
-    segment:     { width: 2 },
-    vector:      { width: 2 },
-    circle:      { width: 2 },
-    rectangle:   { width: 2 },
-    polygon:     { width: 2 },
-    arc:         { width: 2 },
-    text:        { width: 24 },
-    graph:       { width: 2 },
+    line:        { width: defaultToolWidth('line') },
+    segment:     { width: defaultToolWidth('segment') },
+    vector:      { width: defaultToolWidth('vector') },
+    circle:      { width: defaultToolWidth('circle') },
+    rectangle:   { width: defaultToolWidth('rectangle') },
+    polygon:     { width: defaultToolWidth('polygon') },
+    arc:         { width: defaultToolWidth('arc') },
+    text:        { width: defaultToolWidth('text') },
+    graph:       { width: defaultToolWidth('graph') },
   })
 
   /** Options de tracé mémorisées par outil (style trait, flèches, lissage, remplissage, secteur). */
