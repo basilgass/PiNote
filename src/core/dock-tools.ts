@@ -25,16 +25,6 @@ export function isPenTool(tool: ToolType): boolean {
   return PEN_TOOLS.includes(tool)
 }
 
-/**
- * Mode suivant dans le cycle (re-tap d'un outil multi-mode actif).
- * Liste vide → renvoie le mode courant inchangé.
- */
-export function nextModeId(modeIds: string[], current: string): string {
-  if (modeIds.length === 0) return current
-  const i = modeIds.indexOf(current)
-  return modeIds[(i + 1) % modeIds.length]
-}
-
 /** Outils qui ont une place fixe dans la rangée principale (exclus du slot « dernier outil »). */
 export function isMainRowTool(tool: ToolType): boolean {
   return META_TOOLS.includes(tool) || PEN_TOOLS.includes(tool) || tool === 'segment'

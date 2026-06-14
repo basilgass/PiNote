@@ -317,24 +317,6 @@
 .nt-chip:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
 .nt-chip svg   { width: 14px; height: 14px; }
 
-/* Badge « + » discret : un signe dans le coin haut-droit, sans fond.
-   Positionné à l'intérieur du bouton pour ne pas être rogné par l'overflow de la rangée. */
-.note-tools .tool-button { position: relative; }
-.tb-badge {
-  position: absolute;
-  top: 1px;
-  right: 3px;
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 700;
-  color: var(--pn-text-muted);
-  pointer-events: none;
-}
-.note-tools .tool-button.active .tb-badge { color: var(--pn-primary); }
-
-/* Bouton groupe replié (stylo+ / forme+) : même gabarit qu'un tool-button */
-.nt-group { position: relative; flex-shrink: 0; }
-
 /* Poignée de redimensionnement : bord supérieur du dock (overlay, ne consomme pas de hauteur) */
 .nt-handle {
   position: absolute;
@@ -357,13 +339,6 @@
 }
 .note-tools:hover .nt-handle-bar { background: var(--pn-border); }
 .nt-handle:hover .nt-handle-bar { background: var(--pn-text-muted); }
-
-/* Pastille couleur (compact) : rouvre le ruban */
-.nt-color-dot {
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 1px var(--pn-border);
-}
-.nt-color-dot:hover { border-color: #fff; }
 
 /* WIDTH inline (préréglages + caret) dans la rangée principale */
 .nt-width-inline {

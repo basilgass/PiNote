@@ -1,7 +1,7 @@
 import {describe, it, expect} from 'vitest'
 import {
   SHAPE_TOOLS, isShapeTool, toolHasSettings,
-  META_TOOLS, PEN_TOOLS, WIDGET_TOOLS, isPenTool, nextModeId,
+  META_TOOLS, PEN_TOOLS, WIDGET_TOOLS, isPenTool,
   isMainRowTool, OVERFLOW_ORDER, dockCollapse,
 } from '../../src/core/dock-tools'
 
@@ -50,23 +50,6 @@ describe('jeux d\'outils du dock', () => {
     expect(isPenTool('highlighter')).toBe(true)
     expect(isPenTool('line')).toBe(false)
     expect(isPenTool('select')).toBe(false)
-  })
-})
-
-describe('nextModeId', () => {
-  it('cycle sur le mode suivant', () => {
-    expect(nextModeId(['a', 'b', 'c'], 'a')).toBe('b')
-    expect(nextModeId(['a', 'b', 'c'], 'b')).toBe('c')
-  })
-  it('revient au premier après le dernier', () => {
-    expect(nextModeId(['a', 'b', 'c'], 'c')).toBe('a')
-  })
-  it('mode courant inconnu → premier mode', () => {
-    // indexOf('z') = -1 → (-1 + 1) % 2 = 0 → premier mode
-    expect(nextModeId(['a', 'b'], 'z')).toBe('a')
-  })
-  it('liste vide → renvoie le courant', () => {
-    expect(nextModeId([], 'x')).toBe('x')
   })
 })
 
