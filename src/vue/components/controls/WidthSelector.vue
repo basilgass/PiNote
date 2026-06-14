@@ -17,7 +17,7 @@ const widths = computed<number[]>(() => {
     case 'highlighter':
       return [16, 24, 32]
     case 'eraser':
-      return [10, 20, 30]
+      return [20, 40, 60]
     case 'text':
       return [16, 24, 32]
     default:
@@ -26,7 +26,7 @@ const widths = computed<number[]>(() => {
 })
 
 const maxWidth = computed(() => {
-  if (props.tool === 'eraser') return 60
+  if (props.tool === 'eraser') return 120
   if (props.tool === 'text')   return 72
   return 30
 })
