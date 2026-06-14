@@ -317,29 +317,42 @@
 .nt-chip:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
 .nt-chip svg   { width: 14px; height: 14px; }
 
-/* Badge « + » : le bouton cache des modes (cycle au re-tap) */
+/* Badge « + » discret : un signe dans le coin haut-droit, sans fond.
+   Positionné à l'intérieur du bouton pour ne pas être rogné par l'overflow de la rangée. */
 .note-tools .tool-button { position: relative; }
 .tb-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 2px;
-  border-radius: 7px;
-  background: var(--pn-primary);
-  color: #fff;
-  font-size: 10px;
-  line-height: 14px;
-  text-align: center;
+  top: 1px;
+  right: 3px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--pn-text-muted);
   pointer-events: none;
 }
+.note-tools .tool-button.active .tb-badge { color: var(--pn-primary); }
 
 /* Bouton groupe replié (stylo+ / forme+) : même gabarit qu'un tool-button */
 .nt-group { position: relative; flex-shrink: 0; }
 
-/* Bouton « barre » (densité) */
-.nt-bar-toggle svg { width: 16px; height: 16px; }
+/* Poignée glissable (densité) : fine couche au-dessus du dock */
+.nt-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 14px;
+  cursor: ns-resize;
+  touch-action: none;
+  flex-shrink: 0;
+}
+.nt-handle-bar {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pn-border);
+  transition: background 0.12s;
+}
+.nt-handle:hover .nt-handle-bar { background: var(--pn-text-muted); }
 
 /* Pastille couleur (compact) : rouvre le ruban */
 .nt-color-dot {

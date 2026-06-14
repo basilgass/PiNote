@@ -14,7 +14,7 @@ import {META_TOOLS, PEN_TOOLS, SHAPE_TOOLS, WIDGET_TOOLS, isPenTool, isShapeTool
 const store = useNoteStore()
 
 // ── Repli responsive (axe largeur) ───────────────────────────────────────────
-// collapseLevel : 0 = tout déplié · 1 = formes repliées · 2 = formes + stylos repliés
+// collapseLevel : 0 = tout déplié · 1 = formes repliées · 2 = + stylos repliés · 3 = ultra-compact
 const toolsRow = ref<HTMLElement | null>(null)
 const collapseLevel = ref(0)
 let measuring = false
@@ -26,7 +26,7 @@ async function measure() {
   measuring = true
   collapseLevel.value = 0           // repart du tout-déplié
   await nextTick()
-  while (el.scrollWidth > el.clientWidth + 1 && collapseLevel.value < 2) {
+  while (el.scrollWidth > el.clientWidth + 1 && collapseLevel.value < 3) {
     collapseLevel.value++           // replie d'un cran tant que ça déborde
     await nextTick()
   }
@@ -42,12 +42,44 @@ onBeforeUnmount(() => ro?.disconnect())
 
 const collapseShapes = computed(() => collapseLevel.value >= 1)
 const collapsePens = computed(() => collapseLevel.value >= 2)
+// Ultra-compact (très petit mobile) : strict minimum = sélection · stylo · couleur · menu.
+const ultraCompact = computed(() => collapseLevel.value >= 3)
 // Re-mesurer quand la composition de la rangée change (densité, sélection d'outil).
 watch(() => [store.dockDensity, store.tool.tool], () => { void measure() })
+
+const metaTools = computed<ToolType[]>(() => ultraCompact.value ? ['select'] : META_TOOLS)
 
 // ── Densité (axe hauteur) ────────────────────────────────────────────────────
 const showRibbon = computed(() => store.dockDensity >= 1)
 const showManip = computed(() => store.dockDensity === 2)
+
+// ── Poignée glissable (règle la densité) ─────────────────────────────────────
+// Glisser vers le haut = plus de rangées ; vers le bas = moins. Tap = cycle.
+let dragging = false
+let dragMoved = false
+let dragStartY = 0
+let dragStartDensity = 0
+const DENSITY_STEP_PX = 28
+
+function onHandleDown(e: PointerEvent) {
+  dragging = true
+  dragMoved = false
+  dragStartY = e.clientY
+  dragStartDensity = store.dockDensity
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onHandleMove(e: PointerEvent) {
+  if (!dragging) return
+  const up = dragStartY - e.clientY            // vers le haut = positif
+  if (Math.abs(up) > 4) dragMoved = true
+  store.setDockDensity(dragStartDensity + up / DENSITY_STEP_PX)
+}
+function onHandleUp(e: PointerEvent) {
+  if (!dragging) return
+  dragging = false
+  if (!dragMoved) store.cycleDockDensity()     // tap simple = cycle
+  ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+}
 
 // ── Boutons groupe repliés (face = dernier outil, badge +) ───────────────────
 const penActive = computed(() => isPenTool(store.tool.tool))
@@ -124,11 +156,17 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 
 <template>
 	<div class="note-tools">
-		<!-- Rangée manipulation (densité étendue) : zoom + réglages outil -->
-		<template v-if="showManip">
-			<ToolSettingsPanel />
-			<ZoomControls />
-		</template>
+		<!-- Poignée : glisser haut/bas pour la densité (tap = cycle) -->
+		<div
+			class="nt-handle"
+			title="Glisser pour régler la hauteur de la barre"
+			@pointerdown="onHandleDown"
+			@pointermove="onHandleMove"
+			@pointerup="onHandleUp"
+			@pointercancel="onHandleUp"
+		>
+			<span class="nt-handle-bar" />
+		</div>
 
 		<!-- Rangée couleur (densité ≥ défaut) -->
 		<ColorRibbon v-if="showRibbon" />
@@ -139,9 +177,12 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 			class="nt-row"
 		>
 			<!-- Méta -->
-			<ToolSelector :tools="META_TOOLS" />
+			<ToolSelector :tools="metaTools" />
 
-			<div class="nt-tools-divider" />
+			<div
+				v-if="!ultraCompact"
+				class="nt-tools-divider"
+			/>
 
 			<!-- Stylos : à plat ou repliés en stylo+ -->
 			<ToolSelector
@@ -159,13 +200,13 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<span class="tb-badge">+</span>
 			</button>
 
-			<!-- Formes : à plat ou repliées en forme+ -->
+			<!-- Formes : à plat, repliées en forme+, ou masquées (ultra-compact) -->
 			<ToolSelector
 				v-if="!collapseShapes"
 				:tools="SHAPE_TOOLS"
 			/>
 			<button
-				v-else
+				v-else-if="!ultraCompact"
 				class="tool-button nt-group"
 				:class="{ active: shapeActive }"
 				title="Formes"
@@ -175,8 +216,9 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<span class="tb-badge">+</span>
 			</button>
 
-			<!-- Widgets : un bouton → tiroir -->
+			<!-- Widgets : un bouton → tiroir (masqué en ultra-compact) -->
 			<button
+				v-if="!ultraCompact"
 				class="nt-chip"
 				title="Widgets"
 				@click="widgetDrawerOpen = true"
@@ -184,7 +226,10 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="tool-graph" />
 			</button>
 
-			<div class="nt-tools-divider" />
+			<div
+				v-if="!ultraCompact"
+				class="nt-tools-divider"
+			/>
 
 			<!-- Couleur (compact uniquement) : pastille → rouvre le ruban -->
 			<button
@@ -195,8 +240,9 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				@click="colorDrawerOpen = true"
 			/>
 
-			<!-- Annuler / Rétablir (toujours visibles) -->
+			<!-- Annuler / Rétablir (masqués en ultra-compact) -->
 			<button
+				v-if="!ultraCompact"
 				class="nt-chip"
 				:disabled="!store.canUndo"
 				title="Annuler"
@@ -205,6 +251,7 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="rotate-left" />
 			</button>
 			<button
+				v-if="!ultraCompact"
 				class="nt-chip"
 				:disabled="!store.canRedo"
 				title="Rétablir"
@@ -213,16 +260,10 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="rotate-right" />
 			</button>
 
-			<div class="nt-tools-divider" />
-
-			<!-- Densité (bouton « barre ») -->
-			<button
-				class="nt-chip nt-bar-toggle"
-				title="Hauteur de la barre"
-				@click="store.cycleDockDensity()"
-			>
-				<PiIcon icon="grip" />
-			</button>
+			<div
+				v-if="!ultraCompact"
+				class="nt-tools-divider"
+			/>
 
 			<!-- Menu -->
 			<button
@@ -233,6 +274,12 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="ellipsis" />
 			</button>
 		</div>
+
+		<!-- Rangée manipulation (densité étendue) : réglages outil + zoom, sous le dock -->
+		<template v-if="showManip">
+			<ToolSettingsPanel />
+			<ZoomControls />
+		</template>
 	</div>
 
 	<!-- Tiroir formes (liste verticale + modes inline) -->

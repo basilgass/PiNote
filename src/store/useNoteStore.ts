@@ -150,10 +150,15 @@ export const useNoteStore = defineStore('note', () => {
   }
   const dockDensity = ref<0 | 1 | 2>(_loadDensity())
 
-  /** Passe à la densité suivante (compact → défaut → étendu → compact) et persiste. */
-  function cycleDockDensity() {
-    dockDensity.value = ((dockDensity.value + 1) % 3) as 0 | 1 | 2
+  /** Fixe la densité (bornée 0..2) et persiste. Utilisé par la poignée glissable. */
+  function setDockDensity(d: number) {
+    dockDensity.value = Math.min(2, Math.max(0, Math.round(d))) as 0 | 1 | 2
     localStorage.setItem(DOCK_DENSITY_KEY, String(dockDensity.value))
+  }
+
+  /** Passe à la densité suivante (compact → défaut → étendu → compact). */
+  function cycleDockDensity() {
+    setDockDensity((dockDensity.value + 1) % 3)
   }
 
   /** Change l'outil actif et restaure sa mémoire couleur/largeur */
@@ -809,7 +814,7 @@ export const useNoteStore = defineStore('note', () => {
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
     lastShapeTool, lastPenTool, setToolMode, toolOptionsMemory,
-    dockDensity, cycleDockDensity,
+    dockDensity, cycleDockDensity, setDockDensity,
     currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
