@@ -1059,7 +1059,7 @@
    Cellules pleines : le remplissage noir cumulatif évoque un trait qui s'épaissit. */
 .width-gauge { display: inline-flex; align-items: stretch; height: 30px; }
 .wg-cell {
-  width: 10px;
+  width: 8px;
   border: 1px solid var(--pn-border);
   border-left-width: 0;
   background: var(--pn-bg);
