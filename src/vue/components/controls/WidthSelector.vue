@@ -50,7 +50,7 @@ function onInput(e: Event) {
 
 <template>
 	<div class="width-selector">
-		<!-- Jauge cumulative 1×3 : cliquer la cellule i allume 1..i (fin / normal / large) -->
+		<!-- Jauge cumulative 1×3 : cliquer la cellule i remplit 1..i (fin / normal / large) -->
 		<div class="width-gauge">
 			<button
 				v-for="(w, i) in widths"
@@ -59,12 +59,7 @@ function onInput(e: Event) {
 				:class="{ on: i < activeLevel }"
 				:title="i === 0 ? 'Fin' : i === 1 ? 'Normal' : 'Large'"
 				@click="selectedWidth = w"
-			>
-				<span
-					class="wg-bar"
-					:style="{ height: (i + 1) * 2 + 'px' }"
-				/>
-			</button>
+			/>
 		</div>
 
 		<div

@@ -1055,33 +1055,22 @@
 
 .width-selector { display: flex; flex-direction: column; gap: 6px; }
 
-/* Jauge cumulative 1×3 (fin / normal / large), unifiée stylo & gomme */
-.width-gauge { display: inline-flex; align-items: stretch; }
+/* Jauge cumulative 1×3 (fin / normal / large), unifiée stylo & gomme.
+   Cellules pleines : le remplissage noir cumulatif évoque un trait qui s'épaissit. */
+.width-gauge { display: inline-flex; align-items: stretch; height: 30px; }
 .wg-cell {
-  width: 30px;
-  height: 30px;
+  width: 16px;
   border: 1px solid var(--pn-border);
   border-left-width: 0;
   background: var(--pn-bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
   padding: 0;
   transition: background 0.12s, border-color 0.12s;
 }
-.wg-cell:first-child { border-left-width: 1px; border-radius: 8px 0 0 8px; }
-.wg-cell:last-child  { border-radius: 0 8px 8px 0; }
+.wg-cell:first-child { border-left-width: 1px; border-radius: 6px 0 0 6px; }
+.wg-cell:last-child  { border-radius: 0 6px 6px 0; }
 .wg-cell:hover { background: var(--pn-bg-hover); }
-.wg-bar {
-  width: 60%;
-  border-radius: 2px;
-  background: var(--pn-text-muted);
-  transition: background 0.12s;
-}
-.wg-cell.on { background: var(--pn-primary-bg); border-color: var(--pn-primary); }
-.wg-cell.on + .wg-cell { border-left-color: var(--pn-primary); }
-.wg-cell.on .wg-bar { background: var(--pn-primary); }
+.wg-cell.on { background: var(--pn-text); border-color: var(--pn-text); }
 
 .slider-row { display: flex; align-items: center; gap: 8px; }
 .slider { flex: 1; accent-color: var(--pn-primary); height: 4px; cursor: pointer; }
