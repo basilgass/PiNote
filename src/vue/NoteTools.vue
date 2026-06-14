@@ -208,7 +208,7 @@ function onHandleUp(e: PointerEvent) {
 			>
 				<span
 					class="nt-width-line"
-					:style="{ height: Math.max(2, store.tool.width / 2) + 'px', background: store.tool.color }"
+					:style="{ height: Math.min(12, Math.max(2, store.tool.width / 2)) + 'px', background: store.tool.color }"
 				/>
 			</button>
 			<div

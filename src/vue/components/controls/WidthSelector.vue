@@ -17,7 +17,7 @@ const widths = computed<number[]>(() => {
     case 'highlighter':
       return [16, 24, 32]
     case 'eraser':
-      return [20, 40, 60]
+      return [20, 50, 100]
     case 'text':
       return [16, 24, 32]
     default:
@@ -30,7 +30,17 @@ const maxWidth = computed(() => {
   if (props.tool === 'text')   return 72
   return 30
 })
-const isEraser = computed(() => props.tool === 'eraser')
+
+/**
+ * Niveau allumé de la jauge (0..3) : nombre de préréglages ≤ valeur courante.
+ * Une valeur libre allume jusqu'au préréglage inférieur le plus proche.
+ */
+const activeLevel = computed(() => {
+  const v = selectedWidth.value ?? 0
+  let lvl = 0
+  widths.value.forEach((w, i) => { if (v >= w) lvl = i + 1 })
+  return lvl
+})
 
 function onInput(e: Event) {
   const v = Number((e.target as HTMLInputElement).value)
@@ -40,23 +50,19 @@ function onInput(e: Event) {
 
 <template>
 	<div class="width-selector">
-		<div class="presets">
+		<!-- Jauge cumulative 1×3 : cliquer la cellule i allume 1..i (fin / normal / large) -->
+		<div class="width-gauge">
 			<button
-				v-for="w in widths"
+				v-for="(w, i) in widths"
 				:key="w"
-				class="width-button"
-				:class="{ active: selectedWidth === w }"
+				class="wg-cell"
+				:class="{ on: i < activeLevel }"
+				:title="i === 0 ? 'Fin' : i === 1 ? 'Normal' : 'Large'"
 				@click="selectedWidth = w"
 			>
 				<span
-					v-if="isEraser"
-					class="width-circle"
-					:style="{ width: w + 'px', height: w + 'px' }"
-				/>
-				<span
-					v-else
-					class="width-line"
-					:style="{ height: w / 2 + 'px', background: props.color || '#333' }"
+					class="wg-bar"
+					:style="{ height: (i + 1) * 2 + 'px' }"
 				/>
 			</button>
 		</div>
@@ -84,4 +90,3 @@ function onInput(e: Event) {
 		</div>
 	</div>
 </template>
-
