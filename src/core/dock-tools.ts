@@ -14,6 +14,30 @@ export function isShapeTool(tool: ToolType): boolean {
   return SHAPE_TOOLS.includes(tool)
 }
 
+/** Outils transverses, toujours à plat dans le dock. */
+export const META_TOOLS: ToolType[] = ['select', 'move', 'eraser']
+
+/** Stylos (groupe repliable « stylo+ »). */
+export const PEN_TOOLS: ToolType[] = ['pen', 'highlighter']
+
+/** Widgets (tiroir dédié, extensible). */
+export const WIDGET_TOOLS: ToolType[] = ['text', 'graph']
+
+/** Vrai si l'outil est un stylo (groupe repliable « stylo+ »). */
+export function isPenTool(tool: ToolType): boolean {
+  return PEN_TOOLS.includes(tool)
+}
+
+/**
+ * Mode suivant dans le cycle (re-tap d'un outil multi-mode actif).
+ * Liste vide → renvoie le mode courant inchangé.
+ */
+export function nextModeId(modeIds: string[], current: string): string {
+  if (modeIds.length === 0) return current
+  const i = modeIds.indexOf(current)
+  return modeIds[(i + 1) % modeIds.length]
+}
+
 /** Jeu d'outils d'une catégorie. `main` exclut les formes (portées par le bouton scindé). */
 export interface DockTools {
   meta: ToolType[]
