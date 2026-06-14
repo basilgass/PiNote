@@ -7,7 +7,7 @@ import {Group} from '../shapes/Group'
 import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
-import {isShapeTool, isPenTool} from '@core/dock-tools'
+import {isShapeTool, isPenTool, isMainRowTool} from '@core/dock-tools'
 import {pushRecentColor} from '@core/recent-colors'
 import {defaultToolOptions, type ToolOptions} from '@core/tool-options'
 import type {ZOrderOp} from '@core/z-order'
@@ -139,14 +139,20 @@ export const useNoteStore = defineStore('note', () => {
   /** Dernier stylo choisi ; réactivé d'un tap par le bouton « stylo+ » replié. */
   const lastPenTool = ref<ToolType>('pen')
 
+  /** Dernier outil choisi hors rangée principale (formes non-segment, widgets) ; alimente le slot du dock. Défaut : cercle. */
+  const lastSecondaryTool = ref<ToolType>('circle')
+
+  /** Tiroir de configuration de l'outil actif (modes / options / calque), ouvert au re-tap. */
+  const toolConfigOpen = ref(false)
+
   /**
-   * Densité du dock : 0 = compact (1 rangée), 1 = défaut (2 rangées), 2 = étendu (3 rangées).
-   * Persistée ; défaut compact sur petit écran, défaut sinon.
+   * Palier de hauteur du dock : 0 = base (couleur + rangée principale),
+   * 1 = + ligne maths, 2 = + ligne widgets. Persisté. Défaut : base (tableau blanc).
    */
   function _loadDensity(): 0 | 1 | 2 {
     const raw = localStorage.getItem(DOCK_DENSITY_KEY)
     if (raw === '0' || raw === '1' || raw === '2') return Number(raw) as 0 | 1 | 2
-    return (typeof window !== 'undefined' && window.innerWidth < 600) ? 0 : 1
+    return 0
   }
   const dockDensity = ref<0 | 1 | 2>(_loadDensity())
 
@@ -165,11 +171,13 @@ export const useNoteStore = defineStore('note', () => {
   function selectTool(newTool: ToolType) {
     if (isShapeTool(newTool)) lastShapeTool.value = newTool
     if (isPenTool(newTool)) lastPenTool.value = newTool
-    if (newTool === tool.tool) return   // outil déjà actif : géré côté dock (cycle de mode / tiroir)
+    if (!isMainRowTool(newTool)) lastSecondaryTool.value = newTool
+    if (newTool === tool.tool) return   // outil déjà actif : géré côté dock (tiroir config)
 
     toolMemory[tool.tool].width = tool.width
 
     tool.tool = newTool
+    toolConfigOpen.value = false
     tool.color = currentColor.value     // couleur unique partagée
     tool.width = toolMemory[newTool].width
     toolSelectCount.value++
@@ -813,8 +821,8 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
-    lastShapeTool, lastPenTool, setToolMode, toolOptionsMemory,
-    dockDensity, cycleDockDensity, setDockDensity,
+    lastShapeTool, lastPenTool, lastSecondaryTool, setToolMode, toolOptionsMemory,
+    toolConfigOpen, dockDensity, cycleDockDensity, setDockDensity,
     currentColor, recentColors, setColor, setSelectionColor,
     // Formes
     shapes, selectedShapeId, selectedIds, canUndo, canRedo, layers,
