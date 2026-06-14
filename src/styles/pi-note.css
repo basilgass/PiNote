@@ -263,6 +263,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 .nt-tools-divider {
   width: 1px;
@@ -314,6 +316,37 @@
 }
 .nt-chip:hover { background: var(--pn-bg-hover); border-color: #d1d5db; }
 .nt-chip svg   { width: 14px; height: 14px; }
+
+/* Badge « + » : le bouton cache des modes (cycle au re-tap) */
+.note-tools .tool-button { position: relative; }
+.tb-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  border-radius: 7px;
+  background: var(--pn-primary);
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Bouton groupe replié (stylo+ / forme+) : même gabarit qu'un tool-button */
+.nt-group { position: relative; flex-shrink: 0; }
+
+/* Bouton « barre » (densité) */
+.nt-bar-toggle svg { width: 16px; height: 16px; }
+
+/* Pastille couleur (compact) : rouvre le ruban */
+.nt-color-dot {
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--pn-border);
+}
+.nt-color-dot:hover { border-color: #fff; }
 
 /* Bouton formes scindé : face principale + caret ▾ soudés, séparés d'un seul trait */
 .nt-shape-split {
