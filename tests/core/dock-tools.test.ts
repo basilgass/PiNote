@@ -1,6 +1,6 @@
 import {describe, it, expect} from 'vitest'
 import {
-  SHAPE_TOOLS, isShapeTool, dockToolsFor, toolHasSettings,
+  SHAPE_TOOLS, isShapeTool, toolHasSettings,
   META_TOOLS, PEN_TOOLS, WIDGET_TOOLS, isPenTool, nextModeId,
 } from '../../src/core/dock-tools'
 
@@ -17,18 +17,6 @@ describe('dock-tools', () => {
     expect(isShapeTool('text')).toBe(false)
   })
 
-  it('dockToolsFor(drawing) : méta = select/move/eraser, main = pen/highlighter (sans formes)', () => {
-    const {meta, main} = dockToolsFor('drawing')
-    expect(meta).toEqual(['select', 'move', 'eraser'])
-    expect(main).toEqual(['pen', 'highlighter'])
-    expect(main.some(isShapeTool)).toBe(false)
-  })
-
-  it('dockToolsFor(widgets) : méta = select/move, main = text/graph', () => {
-    const {meta, main} = dockToolsFor('widgets')
-    expect(meta).toEqual(['select', 'move'])
-    expect(main).toEqual(['text', 'graph'])
-  })
 })
 
 describe('toolHasSettings', () => {

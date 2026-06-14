@@ -7,7 +7,7 @@ import {Group} from '../shapes/Group'
 import type {Bounds} from '../shapes/GeometryTypes'
 import type {BackgroundState, LayerName, PageFormat, ToolConfig, ToolMemory, ToolType} from '../types'
 import {getConfig} from '../config/PiNoteConfig'
-import {isShapeTool, isPenTool, toolHasSettings} from '@core/dock-tools'
+import {isShapeTool, isPenTool} from '@core/dock-tools'
 import {pushRecentColor} from '@core/recent-colors'
 import {defaultToolOptions, type ToolOptions} from '@core/tool-options'
 import type {ZOrderOp} from '@core/z-order'
@@ -156,20 +156,12 @@ export const useNoteStore = defineStore('note', () => {
     localStorage.setItem(DOCK_DENSITY_KEY, String(dockDensity.value))
   }
 
-  /** Panneau de réglages de l'outil (épaisseur / calque), ouvert par re-tap de l'outil actif. */
-  const toolSettingsOpen = ref(false)
-
   /** Change l'outil actif et restaure sa mémoire couleur/largeur */
   function selectTool(newTool: ToolType) {
     if (isShapeTool(newTool)) lastShapeTool.value = newTool
     if (isPenTool(newTool)) lastPenTool.value = newTool
-    if (newTool === tool.tool) {
-      // Re-tap de l'outil actif : bascule le panneau de réglages (épaisseur / calque).
-      if (toolHasSettings(newTool)) toolSettingsOpen.value = !toolSettingsOpen.value
-      return
-    }
+    if (newTool === tool.tool) return   // outil déjà actif : géré côté dock (cycle de mode / tiroir)
 
-    toolSettingsOpen.value = false   // changement d'outil : referme le panneau
     toolMemory[tool.tool].width = tool.width
 
     tool.tool = newTool
@@ -816,7 +808,7 @@ export const useNoteStore = defineStore('note', () => {
     engine, registerZoom,
     // Outil
     tool, toolMemory, toolSelectCount, selectTool, setToolWidth,
-    lastShapeTool, lastPenTool, setToolMode, toolSettingsOpen, toolOptionsMemory,
+    lastShapeTool, lastPenTool, setToolMode, toolOptionsMemory,
     dockDensity, cycleDockDensity,
     currentColor, recentColors, setColor, setSelectionColor,
     // Formes
