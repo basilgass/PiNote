@@ -529,12 +529,10 @@
   .note-tools .tool-button svg { width: 18px; height: 18px; }
   .nt-tools-divider { height: 32px; }
 
+  /* Reste centré et dimensionné au contenu (le plafond max-width déclenche le repli).
+     On évite la pleine largeur : sinon le dock paraît vide à droite en ultra-compact. */
   .note-tools {
-    left: 8px;
-    right: 8px;
     bottom: 8px;
-    transform: none;
-    max-width: none;
   }
 }
 
