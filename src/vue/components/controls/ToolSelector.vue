@@ -3,7 +3,7 @@ import {ShapeFactory} from "@core/ShapeFactory"
 import PiIcon from "../PiIcon.vue"
 import {useNoteStore} from "../../../store/useNoteStore"
 import {ToolType} from "../../../types"
-import {nextModeId} from "@core/dock-tools"
+import {toolHasSettings} from "@core/dock-tools"
 
 const store = useNoteStore()
 
@@ -35,26 +35,17 @@ function toolIcon(tool: string): string {
   return TOOL_ICON[tool] ?? tool
 }
 
-/** Vrai si l'outil a plusieurs modes : il porte alors le badge « + ». */
-function hasModes(tool: ToolType): boolean {
-  return ShapeFactory.getModes(tool).length > 1
-}
-
 /**
- * Clic sur un bouton d'outil (règle unique du dock) :
- * - inactif → sélectionne l'outil ;
- * - actif multi-mode → cycle sur le mode suivant ;
- * - actif sans mode → rien (les réglages vivent dans la rangée étendue).
+ * Clic sur un bouton d'outil :
+ * - inactif → sélectionne ;
+ * - actif avec config (modes/options/calque) → ouvre le tiroir de config ;
+ * - actif sans config (select/move) → rien.
  */
 function onClick(tool: ToolType) {
-  const isActive = store.tool.tool === tool
-  if (isActive && hasModes(tool)) {
-    const modes = ShapeFactory.getModes(tool)
-    const cur = store.tool.toolModes[tool] ?? modes[0].id
-    store.setToolMode(tool, nextModeId(modes.map(m => m.id), cur))
+  if (store.tool.tool === tool) {
+    if (toolHasSettings(tool)) store.toolConfigOpen = true
     return
   }
-  if (isActive) return
   store.selectTool(tool)
 }
 </script>
@@ -71,10 +62,6 @@ function onClick(tool: ToolType) {
 			<span class="icon-wrapper">
 				<PiIcon :icon="toolIcon(tool)" />
 			</span>
-			<span
-				v-if="hasModes(tool)"
-				class="tb-badge"
-			>+</span>
 		</button>
 	</div>
 </template>
