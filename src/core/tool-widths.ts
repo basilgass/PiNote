@@ -9,7 +9,7 @@ export function widthPresets(tool: ToolType): [number, number, number] {
     case 'highlighter': return [16, 24, 32]
     case 'eraser':      return [20, 50, 100]
     case 'text':        return [16, 24, 32]
-    default:            return [2, 4, 6]
+    default:            return [1, 2, 4]
   }
 }
 
