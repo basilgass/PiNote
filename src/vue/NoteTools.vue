@@ -17,28 +17,41 @@ const store = useNoteStore()
 // collapseLevel : 0 = tout déplié · 1 = formes repliées · 2 = + stylos repliés · 3 = ultra-compact
 const toolsRow = ref<HTMLElement | null>(null)
 const collapseLevel = ref(0)
+// On écoute le redimensionnement de la FENÊTRE (le dock se dimensionne à son contenu :
+// une fois replié, sa largeur ne suit plus l'agrandissement de la fenêtre, donc un
+// ResizeObserver posé dessus ne se redéclencherait pas à l'élargissement).
 let measuring = false
-let ro: ResizeObserver | null = null
+let pending = false
 
 async function measure() {
-  const el = toolsRow.value
-  if (!el || measuring) return
+  if (measuring) { pending = true; return }   // un resize arrivé pendant la mesure → on rejoue
   measuring = true
-  collapseLevel.value = 0           // repart du tout-déplié
-  await nextTick()
-  while (el.scrollWidth > el.clientWidth + 1 && collapseLevel.value < 3) {
-    collapseLevel.value++           // replie d'un cran tant que ça déborde
+  do {
+    pending = false
+    collapseLevel.value = 0                    // repart du tout-déplié
     await nextTick()
-  }
+    const el = toolsRow.value
+    if (el) {
+      while (el.scrollWidth > el.clientWidth + 1 && collapseLevel.value < 3) {
+        collapseLevel.value++                  // replie d'un cran tant que ça déborde
+        await nextTick()
+      }
+    }
+  } while (pending)
   measuring = false
 }
 
+function onWinResize() { void measure() }
+
 onMounted(() => {
-  ro = new ResizeObserver(() => { void measure() })
-  if (toolsRow.value) ro.observe(toolsRow.value)
+  window.addEventListener('resize', onWinResize)
+  window.addEventListener('orientationchange', onWinResize)
   void measure()
 })
-onBeforeUnmount(() => ro?.disconnect())
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWinResize)
+  window.removeEventListener('orientationchange', onWinResize)
+})
 
 const collapseShapes = computed(() => collapseLevel.value >= 1)
 const collapsePens = computed(() => collapseLevel.value >= 2)
@@ -47,7 +60,7 @@ const ultraCompact = computed(() => collapseLevel.value >= 3)
 // Re-mesurer quand la composition de la rangée change (densité, sélection d'outil).
 watch(() => [store.dockDensity, store.tool.tool], () => { void measure() })
 
-const metaTools = computed<ToolType[]>(() => ultraCompact.value ? ['select'] : META_TOOLS)
+const metaTools = computed<ToolType[]>(() => ultraCompact.value ? ['select', 'eraser'] : META_TOOLS)
 
 // ── Densité (axe hauteur) ────────────────────────────────────────────────────
 const showRibbon = computed(() => store.dockDensity >= 1)
@@ -114,12 +127,14 @@ function onShapeGroupTap() {
 const shapeDrawerOpen = ref(false)
 const penDrawerOpen = ref(false)
 const widgetDrawerOpen = ref(false)
+const outilsDrawerOpen = ref(false)
 const colorDrawerOpen = ref(false)
 // Toute sélection d'outil ferme les tiroirs d'outils.
 watch(() => store.toolSelectCount, () => {
   shapeDrawerOpen.value = false
   penDrawerOpen.value = false
   widgetDrawerOpen.value = false
+  outilsDrawerOpen.value = false
 })
 
 // Liste verticale du tiroir de formes (reprise de l'existant) : une forme/ligne + modes inline.
@@ -226,6 +241,18 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="tool-graph" />
 			</button>
 
+			<!-- Ultra-compact : un seul bouton « outils » → tiroir (déplacer + formes + widgets) -->
+			<button
+				v-if="ultraCompact"
+				class="tool-button nt-group"
+				:class="{ active: shapeActive }"
+				title="Outils"
+				@click="outilsDrawerOpen = true"
+			>
+				<span class="icon-wrapper"><PiIcon :icon="faceIcon(store.lastShapeTool)" /></span>
+				<span class="tb-badge">+</span>
+			</button>
+
 			<div
 				v-if="!ultraCompact"
 				class="nt-tools-divider"
@@ -240,9 +267,8 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				@click="colorDrawerOpen = true"
 			/>
 
-			<!-- Annuler / Rétablir (masqués en ultra-compact) -->
+			<!-- Annuler / Rétablir (toujours accessibles) -->
 			<button
-				v-if="!ultraCompact"
 				class="nt-chip"
 				:disabled="!store.canUndo"
 				title="Annuler"
@@ -251,7 +277,6 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 				<PiIcon icon="rotate-left" />
 			</button>
 			<button
-				v-if="!ultraCompact"
 				class="nt-chip"
 				:disabled="!store.canRedo"
 				title="Rétablir"
@@ -334,6 +359,62 @@ const WIDGET_ICON: Record<string, string> = { text: 'tool-text', graph: 'tool-gr
 		title="Widgets"
 	>
 		<div class="nt-shape-list">
+			<button
+				v-for="w in WIDGET_TOOLS"
+				:key="w"
+				class="nt-shape-pick"
+				:class="{ active: store.tool.tool === w }"
+				@click="store.selectTool(w)"
+			>
+				<PiIcon :icon="WIDGET_ICON[w] ?? w" />
+				<span>{{ WIDGET_LABEL[w] ?? w }}</span>
+			</button>
+		</div>
+	</Popover>
+
+	<!-- Tiroir « Outils » (ultra-compact) : déplacer + formes + widgets -->
+	<Popover
+		v-model="outilsDrawerOpen"
+		title="Outils"
+	>
+		<div class="nt-shape-list">
+			<button
+				class="nt-shape-pick"
+				:class="{ active: store.tool.tool === 'move' }"
+				@click="store.selectTool('move')"
+			>
+				<PiIcon icon="arrows-up-down-left-right" />
+				<span>Déplacer</span>
+			</button>
+			<div
+				v-for="row in shapeRows"
+				:key="row.tool"
+				class="nt-shape-row"
+			>
+				<button
+					class="nt-shape-pick"
+					:class="{ active: store.tool.tool === row.tool }"
+					@click="pickShape(row.tool)"
+				>
+					<PiIcon :icon="leadIcon(row.tool)" />
+					<span>{{ row.label }}</span>
+				</button>
+				<div
+					v-if="row.modes.length > 1"
+					class="nt-shape-modes"
+				>
+					<button
+						v-for="m in row.modes"
+						:key="m.id"
+						class="nt-shape-mode"
+						:class="{ active: isActiveMode(row.tool, m.id) }"
+						:title="MODE_LABEL[m.id] ?? m.id"
+						@click="pickMode(row.tool, m.id)"
+					>
+						<PiIcon :icon="m.icon" />
+					</button>
+				</div>
+			</div>
 			<button
 				v-for="w in WIDGET_TOOLS"
 				:key="w"
