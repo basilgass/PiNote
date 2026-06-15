@@ -394,9 +394,9 @@ Le constructeur accepte un paramètre `mode` qui détermine `minPoints`/`maxPoin
 
 **Côté factory** — `ShapeFactory.getModes(tool)` retourne `Shape.modes` ou `[]`.
 
-**Côté store** — `setToolMode(tool, modeId)` fixe un mode précis (et sélectionne l'outil si besoin). `selectTool(tool)` **ne cycle plus** au re-tap (il retourne si l'outil est déjà actif) : le cycle de mode est porté par l'UI du dock.
+**Côté store** — `setToolMode(tool, modeId)` fixe un mode précis (et sélectionne l'outil si besoin). `selectTool(tool)` retourne si l'outil est déjà actif : il n'y a plus de cycle de mode.
 
-**Côté UI** — `ToolSelector.vue` appelle `ShapeFactory.getModes(tool)` pour : choisir l'icône (mode courant), afficher un **badge `+`** si l'outil a > 1 mode, et **cycler** le mode au re-tap de l'outil actif (`setToolMode` + `nextModeId` de `@core/dock-tools`).
+**Côté UI** — `ToolSelector.vue` appelle `ShapeFactory.getModes(tool)` pour choisir l'icône (mode courant). Le re-tap d'un outil **actif** ouvre le **tiroir de config** (`store.toolConfigOpen`) ; le mode s'y choisit (boutons de variante dans `NoteTools.vue`). Plus de badge `+` ni de cycle au re-tap.
 
 **Côté NoteCanvas** — `beginDraw()` reçoit `toolMode: store.tool.toolModes[tool]` ; un watch sur `toolModes` appelle `engine.cancelDraw()` lors d'un changement de mode.
 
@@ -507,14 +507,15 @@ Si l'app hôte a déjà un Pinia actif, on le réutilise. Sinon on en crée un l
 | `title` | `ref<string>` | Titre du canvas |
 | `snapGrid` | `reactive<{enabled, size}>` | Config snap grille |
 | `sidebarOpen` | `ref<boolean>` | Visibilité du sidebar |
-| `lastShapeTool` / `lastPenTool` | `ref<ToolType>` | Dernière forme / dernier stylo choisi (réactivés par les boutons groupe repliés `forme+` / `stylo+`) |
-| `dockDensity` | `ref<0\|1\|2>` | Densité du dock : compact / défaut / étendu (persistée `pi_note_dock_density`) |
+| `lastSecondaryTool` | `ref<ToolType>` | Dernier outil hors rangée principale (forme non-segment / widget) ; alimente le slot « dernier outil » du dock. Défaut `circle` |
+| `toolConfigOpen` | `ref<boolean>` | Tiroir de config de l'outil actif (modes / options / calque), ouvert au re-tap |
+| `dockDensity` | `ref<0\|1\|2>` | Palier de hauteur du dock : 0 = base · 1 = + ligne maths · 2 = + ligne widgets (persisté `pi_note_dock_density`) |
 
 **Actions principales :**
 - `syncFromEngine()` — resynchronise `shapes`, `canUndo`, `canRedo` depuis l'engine
-- `selectTool(tool)` — change d'outil en sauvegardant la mémoire couleur/largeur (re-tap d'un outil actif : sans effet ; cycle de mode et tiroirs gérés par le dock) ; mémorise `lastShapeTool`/`lastPenTool`
+- `selectTool(tool)` — change d'outil en sauvegardant la mémoire couleur/largeur ; mémorise `lastSecondaryTool` (si hors rangée principale) ; ferme le tiroir config. Le re-tap (outil déjà actif) ouvre le tiroir config côté UI
 - `setToolMode(tool, modeId)` — fixe le mode d'un outil (sélectionne l'outil si besoin)
-- `cycleDockDensity()` / `setDockDensity(d)` — règle la densité du dock (poignée glissable), bornée et persistée
+- `cycleDockDensity()` / `setDockDensity(d)` — règle le palier de hauteur du dock (poignée glissable), borné et persisté
 - `setToolColor(c)` / `setToolWidth(w)` — met à jour et mémorise
 - `undo()` / `redo()` / `clearAll()`
 - `destroyShape(id)` / `toggleShapeVisibility(id)` / `highlightShape(id|null)`
@@ -645,25 +646,21 @@ pointerleave/cancel → onPointerUp
 
 **Composable :** `useCanvasTransform` — zoom/pan souris + touch (pinch)
 
-### `NoteTools.vue` — dock adaptatif
+### `NoteTools.vue` — dock « tableau blanc d'abord »
 
-Dock unique en bas d'écran, **adaptatif sur deux axes indépendants** (spec `.claude/docs/specs/2026-06-14-dock-adaptatif-design.md`). Branché directement sur le store.
+Dock unique en bas d'écran (spec `.claude/docs/specs/2026-06-14-dock-refonte-tableau-blanc-design.md`). Branché directement sur le store. Structure de haut en bas : **poignée · bandeau couleur (`ColorRibbon`, toujours visible) · rangée principale · ligne maths · ligne widgets**.
 
-**Axe largeur (repli automatique).** Un écouteur `window.resize`/`orientationchange` re-mesure le débordement de la rangée outils (`scrollWidth > clientWidth`, la rangée est `overflow:hidden`) en repartant du tout-déplié, puis replie par crans (`collapseLevel` 0→3, ré-exécution si un resize survient pendant la mesure) :
-- 0 : tout à plat (méta · stylo · surligneur · 7 formes · widgets) ;
-- 1 : les 7 formes → un bouton groupe `forme+` (tiroir) ;
-- 2 : les stylos → `stylo+` (tiroir) ;
-- 3 (ultra-compact) : `sélection · gomme · stylo+ · outils+ · couleur · ↶ ↷ · menu`, où `outils+` ouvre un tiroir unique (déplacer + formes + widgets).
+**Rangée principale.** `select move erase ‖ pen highlight ‖ segment lastUsed ‖ WIDTH ‖ undo redo zoom menu`. `segment` est l'emplacement fixe ; `lastUsed` (slot dynamique) affiche `store.lastSecondaryTool`. `WIDTH` = jauge d'épaisseur (cf. `WidthSelector`). `zoom`/`menu` ouvrent des popovers (`ZoomControls` / la sidebar).
 
-On observe la **fenêtre** et non la rangée : le dock se dimensionne à son contenu (centré, plafonné à `max-width: calc(100vw - 16px)`), donc une fois replié sa largeur ne suivrait pas l'agrandissement.
+**Axe largeur (repli automatique).** Écouteur `window.resize`/`orientationchange` ; la rangée principale est `overflow:hidden` et mesurée (`scrollWidth > clientWidth`) en repartant du tout-déplié. Le helper pur `dockCollapse(level)` (`@core/dock-tools`) pilote `collapseLevel` 0→7 : niveau 1 = WIDTH perd son caret `▾` ; niveaux suivants = débordement dans le popover « outils » selon `OVERFLOW_ORDER` = `lastUsed → zoom → redo → move → highlighter → eraser`. Restent toujours `select · pen · segment · WIDTH · undo · menu`.
 
-**Axe densité (manuel).** Une **poignée** sur le bord supérieur du dock (overlay, `ns-resize`) règle le nombre de rangées via `store.dockDensity` : glisser haut/bas (`setDockDensity`) ou tap simple (`cycleDockDensity`). Rangées, de haut en bas : poignée · **ruban couleur** (`ColorRibbon`, densité ≥ 1) · **outils** · **manipulation** (`ToolSettingsPanel` + `ZoomControls`, densité = 2). En compact (densité 0), une pastille couleur dans la rangée outils rouvre le ruban.
+**Axe densité (manuel) — paliers.** Une **poignée** sur le bord supérieur (overlay, `ns-resize`) règle `store.dockDensity` : glisser haut/bas (`setDockDensity`) ou tap (`cycleDockDensity`). Palier 0 = base ; 1 révèle la **ligne maths** (`SHAPE_TOOLS`) ; 2 révèle la **ligne widgets** (`WIDGET_TOOLS`).
 
-**Boutons multi-mode.** Règle unique : tap inactif → sélectionne ; tap actif → révèle les alternatives (cycle de mode si bouton à plat, tiroir si groupe replié). Badge `+` sur tout bouton à modes (cf. `ToolSelector`). Tiroirs via `Popover` : formes (liste verticale + modes inline), stylos, widgets, outils (ultra-compact), couleur.
+**Tiroir de config (re-tap).** `Popover` lié à `store.toolConfigOpen` : variante/mode (`ShapeFactory.getModes` + `setToolMode`), options de tracé (`ToolOptions`), calque (`LayerSelector`). Couleur (bandeau) et épaisseur (WIDTH) en sont exclues.
 
 ### `NoteSidebar.vue`
 
-Shell accordéon : topbar + actions Fichier (Nouveau / Ouvrir / Enregistrer) + sections dépliables. Les sections à panel dédié délèguent à un composant ; Exporter est inline. (Le zoom a migré dans la rangée manipulation du dock.)
+Shell accordéon : topbar + actions Fichier (Nouveau / Ouvrir / Enregistrer) + sections dépliables. Les sections à panel dédié délèguent à un composant ; Exporter est inline. (Le zoom est dans la rangée principale du dock, via un popover.)
 
 | Section | Source | Contenu |
 |---|---|---|
@@ -684,7 +681,7 @@ Composant autonome (non utilisé dans `NoteCanvas`). Panel fixe haut-droite, ré
 |---|---|---|
 | `ToolSelector` | `controls/` | Grille d'outils avec icônes SVG via `PiIcon` |
 | `ColorSelector` | `controls/` | Palette + picker custom (`input[type=color]`) |
-| `WidthSelector` | `controls/` | Presets largeur selon outil actif |
+| `WidthSelector` | `controls/` | Jauge d'épaisseur cumulative 1×3 (fin/normal/large) + slider optionnel. Préréglages via `@core/tool-widths`. Utilisé par le dock et `SelectionProperties` |
 | `LayerSelector` | `controls/` | Sélecteur MAIN / LAYER |
 | `SelectionToolbar` | (racine) | Barre flottante de sélection (mode/pivot/groupe/dupliquer/supprimer/menu) |
 | `SelectionProperties` | (racine) | Bloc d'édition des propriétés de la sélection (objet/groupe/multi) dans le popover |
@@ -692,9 +689,8 @@ Composant autonome (non utilisé dans `NoteCanvas`). Panel fixe haut-droite, ré
 | `TextEditDialog` | `Widget/` | Dialogue d'édition de texte LaTeX |
 | `WidgetDialog` | `Widget/` | Conteneur générique pour dialogues de widget |
 | `GraphPanel` | `Widget/` | Panneau de configuration graphique (sous-composant) |
-| `ZoomControls` | — | Slider de zoom + %, fit/reset — utilisé dans la rangée manipulation du dock |
-| `ColorRibbon` | — | Ruban couleur (bases + custom + palette) : rangée couleur du dock, et popover de la pastille compacte |
-| `ToolSettingsPanel` | — | Réglages de l'outil actif (épaisseur · calque · options) : rangée manipulation du dock |
+| `ZoomControls` | — | Slider de zoom + %, fit/reset — popover zoom du dock |
+| `ColorRibbon` | — | Ruban couleur (bases + custom + palette) : bandeau couleur du dock (toujours visible) |
 | `ToolHint` | — | Indice contextuel (raccourcis clavier par outil) |
 | `PiIcon` | — | Rendu SVG inline depuis `icons.ts` |
 | `PagesDialog` | — | Dialogue de gestion multi-page |

@@ -86,7 +86,11 @@
       "Bash(git *)",
       "PowerShell(npx vitest run tests/core/selection-props.test.ts 2>&1 | Select-Object -Last 8)",
       "PowerShell(npx vitest run tests/core/selection-props.test.ts 2>&1 | Select-Object -Last 6)",
-      "PowerShell($p=\"C:\\\\websites\\\\PiNote\\\\src\\\\styles\\\\pi-note.css\"; \\(Get-Content $p | Measure-Object -Line\\).Lines)"
+      "PowerShell($p=\"C:\\\\websites\\\\PiNote\\\\src\\\\styles\\\\pi-note.css\"; \\(Get-Content $p | Measure-Object -Line\\).Lines)",
+      "Bash(bash *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:63323)",
+      "Bash(node -e \"const p=require\\('./package.json'\\); console.log\\(JSON.stringify\\(p.scripts,null,1\\)\\)\")",
+      "Bash(grep -vE \"^$\")"
     ]
   }
 }

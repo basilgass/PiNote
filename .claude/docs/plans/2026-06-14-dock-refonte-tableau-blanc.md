@@ -1,5 +1,10 @@
 # Refonte du dock « tableau blanc d'abord » — Plan d'implémentation
 
+> **Statut : LIVRÉ** (branche `feature/dock-tableau-blanc`). Les 8 tasks ont été exécutées, plus
+> des ajustements de preview (jauge d'épaisseur 1×3 cumulative via `src/core/tool-widths.ts`,
+> gomme 20/50/100, préréglages trait 1/2/4, défaut = préréglage du milieu, jauge toujours visible).
+> Voir la spec, section « Écarts à l'implémentation ».
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Recentrer le dock sur l'usage tableau blanc : bandeau couleur + rangée principale toujours visibles, palette formes/widgets dépliée par paliers, épaisseur inline, configuration d'outil dans un tiroir au re-tap.

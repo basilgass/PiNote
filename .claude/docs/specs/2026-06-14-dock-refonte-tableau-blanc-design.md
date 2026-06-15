@@ -1,7 +1,8 @@
 # Design — Refonte du dock « tableau blanc d'abord »
 
 Date : 2026-06-14
-Statut : validé, prêt à planifier (pas encore implémenté).
+Statut : **LIVRÉE** (branche `feature/dock-tableau-blanc`). Le bouton WIDTH a évolué pendant la
+revue de preview — voir « Écarts à l'implémentation » en fin de document.
 
 > Fait suite au dock adaptatif livré le matin même (`2026-06-14-dock-adaptatif-design.md`).
 > Cette refonte **remplace** plusieurs de ses mécanismes (boutons groupe repliés, rangée
@@ -171,3 +172,19 @@ La couleur (bandeau) et l'épaisseur (WIDTH) **ne sont pas** dans ce tiroir.
 - Re-tap d'un outil actif ouvre le tiroir de config (modes + options + calque) ; aucun cycle ni
   badge `+`.
 - Couleur au bandeau, épaisseur au bouton WIDTH (ni l'un ni l'autre dans le tiroir).
+
+## Écarts à l'implémentation (revue de preview)
+
+- **Bouton WIDTH = jauge cumulative 1×3** (au lieu de 3 boutons-aperçu + bascule). Trois cellules
+  pleines de 10 px ; cliquer la cellule *i* applique le préréglage et **remplit en noir** les
+  cellules 1..*i* (métaphore du trait qui s'épaissit). La jauge reste **toujours visible** (compact
+  comme large) ; seul le caret `▾` (slider valeur libre) disparaît à l'étroit. Grisée pour
+  select/move. Rendu identique stylo et gomme (plus de pastille ronde).
+- **Préréglages centralisés** dans `src/core/tool-widths.ts` (source unique partagée par le store
+  et `WidthSelector`) : `widthPresets`, `defaultToolWidth`, `maxToolWidth`. **Défaut d'un outil =
+  préréglage du milieu** (« normal »).
+- **Valeurs** : trait `default` (stylo/formes) = `[1, 2, 4]` (défaut 2) ; gomme = `[20, 50, 100]`
+  (slider jusqu'à 120) ; surligneur/texte = `[16, 24, 32]`.
+- **Icône du popover « outils »** : `grip`.
+- `WidthSelector` modifié globalement (jauge) : impacte aussi `SelectionProperties` (édition de la
+  largeur d'une sélection), de façon cohérente.
